@@ -32,18 +32,32 @@ namespace VAICOM
                     State.currentmodule = DCSmodules.LookupTable["----"];
                     State.moduleConnected = false; // Reset module connection state
 
-                    // Check for existing modules
-                    foreach (KeyValuePair<string, DCSmodule> mod in DCSmodules.LookupTable)
+                    string moduleId = State.currentstate == null ? "" : (State.currentstate.id ?? "");
+
+                    // Heatblur F-14A variants share the same AIRIO-side implementation as F-14A/B.
+                    if (moduleId.Equals("F-14A-95-GR", StringComparison.OrdinalIgnoreCase)
+                        || moduleId.Equals("F-14A-135-GR-Early", StringComparison.OrdinalIgnoreCase)
+                        || moduleId.Equals("F-14A-135-GR", StringComparison.OrdinalIgnoreCase))
                     {
-                        if (State.currentstate.id.Equals(mod.Key, StringComparison.OrdinalIgnoreCase)) // Exact match
+                        State.currentmodule = DCSmodules.LookupTable["F-14B"];
+                        moduleresolved = true;
+                    }
+
+                    // Check for existing modules
+                    if (!moduleresolved)
+                    {
+                        foreach (KeyValuePair<string, DCSmodule> mod in DCSmodules.LookupTable)
                         {
-                            if (!silent)
+                            if (moduleId.Equals(mod.Key, StringComparison.OrdinalIgnoreCase)) // Exact match
                             {
-                                Log.Write("Found exact module match: " + State.currentstate.id, Colors.Text);
+                                if (!silent)
+                                {
+                                    Log.Write("Found exact module match: " + moduleId, Colors.Text);
+                                }
+                                State.currentmodule = mod.Value;
+                                moduleresolved = true;
+                                break; // Stop further checks
                             }
-                            State.currentmodule = mod.Value;
-                            moduleresolved = true;
-                            break; // Stop further checks
                         }
                     }
 
@@ -52,11 +66,11 @@ namespace VAICOM
                     {
                         foreach (KeyValuePair<string, DCSmodule> mod in DCSmodules.LookupTable)
                         {
-                            if (State.currentstate.id.ToLower().Contains(mod.Key.ToLower())) // Substring match
+                            if (moduleId.IndexOf(mod.Key, StringComparison.OrdinalIgnoreCase) >= 0) // Substring match
                             {
                                 if (!silent)
                                 {
-                                    Log.Write("Found module by substring: " + State.currentstate.id, Colors.Text);
+                                    Log.Write("Found module by substring: " + moduleId, Colors.Text);
                                 }
                                 State.currentmodule = mod.Value;
                                 moduleresolved = true;

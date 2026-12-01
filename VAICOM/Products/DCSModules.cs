@@ -37,11 +37,28 @@ namespace VAICOM
         {
             public static DCSmodule findmodulebyid(string id)
             {
+                if (string.IsNullOrWhiteSpace(id))
+                {
+                    return null;
+                }
+
+                // F-14A variants share the same AIRIO-side/radio mapping implementation as F-14A/B.
+                if (id.Equals("F-14A-95-GR", StringComparison.OrdinalIgnoreCase)
+                    || id.Equals("F-14A-135-GR-Early", StringComparison.OrdinalIgnoreCase)
+                    || id.Equals("F-14A-135-GR", StringComparison.OrdinalIgnoreCase))
+                {
+                    DCSmodule f14ab;
+                    if (LookupTable.TryGetValue("F-14B", out f14ab))
+                    {
+                        return f14ab;
+                    }
+                }
+
                 DCSmodule result = null;
 
                 foreach (KeyValuePair<string, DCSmodule> entry in LookupTable)
                 {
-                    if (id.ToLower().Contains(entry.Value.Id.ToLower()))
+                    if (id.IndexOf(entry.Value.Id, StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         result = entry.Value;
                         break;

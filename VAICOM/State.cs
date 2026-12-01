@@ -101,7 +101,10 @@ namespace VAICOM
             }
 
             return currentstate.id.Equals("F-14B", StringComparison.OrdinalIgnoreCase)
-                || currentstate.id.Equals("F-14BU", StringComparison.OrdinalIgnoreCase);
+                || currentstate.id.Equals("F-14BU", StringComparison.OrdinalIgnoreCase)
+                || currentstate.id.Equals("F-14A-95-GR", StringComparison.OrdinalIgnoreCase)
+                || currentstate.id.Equals("F-14A-135-GR-Early", StringComparison.OrdinalIgnoreCase)
+                || currentstate.id.Equals("F-14A-135-GR", StringComparison.OrdinalIgnoreCase);
         }
 
         public enum WheelChocksState
