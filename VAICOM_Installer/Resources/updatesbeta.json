@@ -7,11 +7,11 @@
       "isbeta": false,
       "isdev": false,
       "productid": 1,
-      "releasedate": 20261201,
-      "version": 3202,
-      "versionstring": "3.2.0.2",
+      "releasedate": 20261202,
+      "version": 3203,
+      "versionstring": "3.2.0.3",
       "downloadurl": "https://raw.githubusercontent.com/Penecruz/VAICOM-Community/Development/VAICOM_Installer/Resources/VAICOMPRO.zip",
-      "releasenotes": "BETA 3.2.0.2 \n - HOTFIX F-14 Mini Wheel unchecked breaks IC. \n - HOTFIX F-14A variants not being detected."
+      "releasenotes": "BETA 3.2.0.3 \n - HOTFIX F-14 Mini Wheel unchecked breaks IC. \n - HOTFIX F-14A variants not being detected.\n - Remove PTT Message and Align Beta to HOTFIX 2."
     }
   ]
 }
