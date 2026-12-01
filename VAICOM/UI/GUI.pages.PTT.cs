@@ -21,9 +21,9 @@ namespace VAICOM
         public partial class ConfigWindow : Window
         {
             // --- PTT CONFIG PAGE ----------------------------------------
-            private const string WagsFundraiserPrompt = "Support Matt Wags Wagners Cancer Fight - Click Here";
-            private DispatcherTimer wagsFundraiserMarqueeTimer;
-            private int wagsFundraiserMarqueeOffset;
+            private const string PttMessagePrompt = "Merry Christmas from the Vaicom Team - Click Here";
+            private DispatcherTimer pttMessageMarqueeTimer;
+            private int pttMessageMarqueeOffset;
 
             // bugs & radio colors 
 
@@ -642,104 +642,111 @@ namespace VAICOM
             private void setModuleInfotext(object sender, EventArgs e)
             {
                 string info = Common.GetCurrentModuleDisplayText();
-                bool showFundraiser = ShouldShowWagsFundraiserPrompt();
-                if (showFundraiser)
+                bool showPttMessage = ShouldShowPttMessagePrompt();
+                if (showPttMessage)
                 {
-                    StartWagsFundraiserMarquee();
+                    StartPttMessageMarquee();
                 }
                 else
                 {
-                    StopWagsFundraiserMarquee();
+                    StopPttMessageMarquee();
                 }
 
-                if (!showFundraiser)
+                if (!showPttMessage)
                 {
                     ModuleInfo.Text = info;
                 }
 
-                ModuleInfo.Cursor = showFundraiser ? Cursors.Hand : Cursors.Arrow;
+                ModuleInfo.Cursor = showPttMessage ? Cursors.Hand : Cursors.Arrow;
             }
 
-            private void StartWagsFundraiserMarquee()
+            private void StartPttMessageMarquee()
             {
-                if (wagsFundraiserMarqueeTimer == null)
+                if (pttMessageMarqueeTimer == null)
                 {
-                    wagsFundraiserMarqueeTimer = new DispatcherTimer();
-                    wagsFundraiserMarqueeTimer.Interval = TimeSpan.FromMilliseconds(180);
-                    wagsFundraiserMarqueeTimer.Tick += WagsFundraiserMarqueeTimer_Tick;
+                    pttMessageMarqueeTimer = new DispatcherTimer();
+                    pttMessageMarqueeTimer.Interval = TimeSpan.FromMilliseconds(180);
+                    pttMessageMarqueeTimer.Tick += PttMessageMarqueeTimer_Tick;
                 }
 
-                if (!wagsFundraiserMarqueeTimer.IsEnabled)
+                if (!pttMessageMarqueeTimer.IsEnabled)
                 {
-                    wagsFundraiserMarqueeOffset = 0;
-                    wagsFundraiserMarqueeTimer.Start();
-                    WagsFundraiserMarqueeTimer_Tick(null, EventArgs.Empty);
+                    pttMessageMarqueeOffset = 0;
+                    pttMessageMarqueeTimer.Start();
+                    PttMessageMarqueeTimer_Tick(null, EventArgs.Empty);
                 }
             }
 
-            private void StopWagsFundraiserMarquee()
+            private void StopPttMessageMarquee()
             {
-                if (wagsFundraiserMarqueeTimer != null && wagsFundraiserMarqueeTimer.IsEnabled)
+                if (pttMessageMarqueeTimer != null && pttMessageMarqueeTimer.IsEnabled)
                 {
-                    wagsFundraiserMarqueeTimer.Stop();
+                    pttMessageMarqueeTimer.Stop();
                 }
             }
 
-            private void WagsFundraiserMarqueeTimer_Tick(object sender, EventArgs e)
+            private void PttMessageMarqueeTimer_Tick(object sender, EventArgs e)
             {
                 if (ModuleInfo == null)
                 {
                     return;
                 }
 
-                string marqueeSource = WagsFundraiserPrompt + "     ";
+                string marqueeSource = PttMessagePrompt + "     ";
                 string loop = marqueeSource + marqueeSource;
                 int viewLength = Math.Min(30, marqueeSource.Length);
 
-                if (wagsFundraiserMarqueeOffset >= marqueeSource.Length)
+                if (pttMessageMarqueeOffset >= marqueeSource.Length)
                 {
-                    wagsFundraiserMarqueeOffset = 0;
+                    pttMessageMarqueeOffset = 0;
                 }
 
-                ModuleInfo.Text = loop.Substring(wagsFundraiserMarqueeOffset, viewLength);
-                wagsFundraiserMarqueeOffset++;
+                ModuleInfo.Text = loop.Substring(pttMessageMarqueeOffset, viewLength);
+                pttMessageMarqueeOffset++;
             }
 
-            private static bool ShouldShowWagsFundraiserPrompt()
+            private static bool ShouldShowPttMessagePrompt()
             {
                 if (State.activeconfig == null)
                 {
                     return false;
                 }
 
-                if (State.activeconfig.WagsFundraiserDismissed)
+                DateTime now = DateTime.Now;
+                DateTime windowStart = new DateTime(now.Year, 12, 24, 23, 59, 0);
+                DateTime windowEnd = new DateTime(now.Year, 12, 25, 23, 59, 0);
+
+                // Show only during the yearly Christmas window.
+                if (now < windowStart || now >= windowEnd)
                 {
                     return false;
                 }
 
-                if (State.currentmodule == null)
+                // If dismissed this year, hide until next year.
+                if (State.activeconfig.PttMessageDismissedYear == now.Year)
                 {
-                    return true;
+                    return false;
                 }
 
-                return State.currentmodule.Id.Equals("----", StringComparison.OrdinalIgnoreCase);
+                return true;
             }
 
-            private void ModuleInfo_OpenWagsFundraiser(object sender, MouseButtonEventArgs e)
+            private void ModuleInfo_OpenPttMessage(object sender, MouseButtonEventArgs e)
             {
                 try
                 {
-                    if (!ShouldShowWagsFundraiserPrompt())
+                    if (!ShouldShowPttMessagePrompt())
                     {
                         return;
                     }
 
-                    const string url = "https://www.gofundme.com/f/support-matt-wags-wagners-cancer-fight?attribution_id=sl:036f7eae-fcd2-4fff-aa34-fdc683faf9a6&lang=en_US&ts=1784293424&utm_campaign=fp_sharesheet&utm_content=amp20_t1&utm_medium=customer&utm_source=copy_link";
+                    const string url = "https://discord.com/channels/736032844274728961/1037434027193401345";
                     Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
-                    State.activeconfig.WagsFundraiserDismissed = true;
+                    State.activeconfig.PttMessageDismissed = true;
+                    State.activeconfig.PttMessageDismissedYear = DateTime.Now.Year;
                     Settings.ConfigFile.WriteConfigToFile(true);
-                    StopWagsFundraiserMarquee();
+                    StopPttMessageMarquee();
 
                     if (ModuleInfo != null)
                     {
@@ -749,7 +756,7 @@ namespace VAICOM
                 }
                 catch (Exception ex)
                 {
-                    Log.Write("Unable to open Wags fundraiser link: " + ex.Message, Static.Colors.Warning);
+                    Log.Write("Unable to open PTT message link: " + ex.Message, Static.Colors.Warning);
                 }
             }
 
@@ -851,22 +858,22 @@ namespace VAICOM
                     EasyCommsInfo.Text = info2;
 
                     string info3 = Common.GetCurrentModuleDisplayText();
-                    bool showFundraiser = ShouldShowWagsFundraiserPrompt();
-                    if (showFundraiser)
+                    bool showPttMessage = ShouldShowPttMessagePrompt();
+                    if (showPttMessage)
                     {
-                        StartWagsFundraiserMarquee();
+                        StartPttMessageMarquee();
                     }
                     else
                     {
-                        StopWagsFundraiserMarquee();
+                        StopPttMessageMarquee();
                     }
 
-                    if (!showFundraiser)
+                    if (!showPttMessage)
                     {
                         ModuleInfo.Text = info3;
                     }
 
-                    ModuleInfo.Cursor = showFundraiser ? Cursors.Hand : Cursors.Arrow;
+                    ModuleInfo.Cursor = showPttMessage ? Cursors.Hand : Cursors.Arrow;
 
                     string keyname = "TX1";
                     string keyenabled;

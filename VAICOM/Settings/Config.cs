@@ -20,7 +20,8 @@ namespace VAICOM
             public int? SelectorMode;
             public bool UseSRSmapping;
             public bool PermaTXInfo;
-            public bool WagsFundraiserDismissed;
+            public bool PttMessageDismissed;
+            public int PttMessageDismissedYear;
             public bool MouseExternalTX;
             public bool ReleaseHot;
 
@@ -217,7 +218,8 @@ namespace VAICOM
                 SelectorMode = null,
                 UseSRSmapping = false,
                 PermaTXInfo = false,
-                WagsFundraiserDismissed = false,
+                PttMessageDismissed = false,
+                PttMessageDismissedYear = 0,
                 MouseExternalTX = false,
                 ReleaseHot = false,
 
