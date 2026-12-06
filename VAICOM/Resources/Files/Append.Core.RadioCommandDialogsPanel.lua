@@ -320,15 +320,14 @@ function selectAndTuneCommunicator(targetCommunicator)
 			local freqModTbl = targetCommunicator:getFrequenciesModulations()			
 			for transiverId, freqMod in base.pairs(freqModTbl) do
 				local haveFreq = false
+				local dcsId = base.vaicom.state.dcsid
 				if communicator.channels then
 					local channelNum = findCommunicatorChannel(communicator.channels, freqMod.frequency)
 					if channelNum ~= nil then
 						haveFreq = true
 						commDevice:set_channel(channelNum)
 
-						-- Manually change the channel selector in the cockpit for some modules
-						-- so that it correctly reflects the channel for the freqeuncy we are tuned to.
-						local dcsId = base.vaicom.state.dcsid
+						-- Manually change the channel selector in the cockpit for some modules						
 						if dcsId == "Mi-24P" then
 							-- Clickable Ids for the channel selectors were obtained from DCS-BIOS
 							if communicator.displayName == "R-863" then
@@ -336,11 +335,29 @@ function selectAndTuneCommunicator(targetCommunicator)
 							elseif communicator.displayName == "R-828" then
 								manuallySetChannel(commDevice, 3001, channelNum, 10)
 							end
+						elseif dcsId == "C-130J-30" and commDevice:is_frequency_in_range(freqMod.frequency) then
+							-- C-130J Force the matched preset frequency into the device after channel selection
+							-- so the MU page reflects the tuned radio immediately.
+							commDevice:set_frequency(freqMod.frequency)
 						end
+					elseif commDevice:is_frequency_in_range(freqMod.frequency) then
+						-- If no channel preset match is found, fall back to direct frequency tuning.						
+						if dcsId == "UH-1H" and communicator.displayName == "CB UHF" then
+							local currentFreq = base.tostring(commDevice:get_frequency())
+							local newFreq = base.tostring(freqMod.frequency)
+							-- Tune each individual radio knob based on the position of the digits in the frequency
+							-- associated with that knob. The clickableId is the knob to be turned and the increment
+							-- is the number it goes up in.
+							manuallyTuneFrequency(commDevice, 3002, 1, base.tonumber(base.string.sub(currentFreq, 1, 2)), base.tonumber(base.string.sub(newFreq, 1, 2)))
+							manuallyTuneFrequency(commDevice, 3003, 1, base.tonumber(base.string.sub(currentFreq, 3, 3)), base.tonumber(base.string.sub(newFreq, 3, 3)))
+							manuallyTuneFrequency(commDevice, 3004, 5, base.tonumber(base.string.sub(currentFreq, 4, 5)), base.tonumber(base.string.sub(newFreq, 4, 5)))
+						else
+							commDevice:set_frequency(freqMod.frequency)
+						end
+						haveFreq = true
 					end
 				else
 					if commDevice:is_frequency_in_range(freqMod.frequency) then
-						local dcsId = base.vaicom.state.dcsid
 						-- The UH-1H needs to have the UHF radio manually tuned (unlike it's VHF radios).
 						-- The normal set_frequency function does tune it, but it then reverts back
 						-- to the previous frequency.
@@ -526,11 +543,9 @@ function getSelectedRadio(dcsId)
 		if selectorId ~= nil then
 			local selectorValue = base.GetDevice(0):get_argument_value(selectorId)
 			if selectorValue ~= nil then
-				local selectorPosition = base.math.floor(selectorValue * 9 + 0.5) + 1
-				selectorPosition = selectorPosition + 1
-				if selectorPosition > 9 then
-					selectorPosition = 1
-				end
+				-- C-130J TX selector raw values use PA at -2/9, then INT..PVT in 1/9 steps.
+				-- Convert to SRS-style selector positions where INT=1 and PVT=9.
+				local selectorPosition = base.math.floor(((selectorValue + (2 / 9)) * 9) + 0.5)
 				if selectorPosition == 1 then
 					selectedRadio = findRadioDisplayName("INTERCOM", "Interphone", "INT") or selectedRadio
 				elseif selectorPosition == 2 then
@@ -542,11 +557,11 @@ function getSelectedRadio(dcsId)
 				elseif selectorPosition == 5 then
 					selectedRadio = findRadioDisplayName("VHF2", "VHF-2", "VHF 2") or selectedRadio
 				elseif selectorPosition == 6 then
-					selectedRadio = findRadioDisplayName("HF1", "HF-1", "HF 1") or selectedRadio -- not currently implemented
+					selectedRadio = findRadioDisplayName("HF1", "HF-1", "HF 1", "AN/ARC-190 HF1", "AN/ARC-190  HF1", "ARC-190 HF1") or selectedRadio
 				elseif selectorPosition == 7 then
-					selectedRadio = findRadioDisplayName("HF2", "HF-2", "HF 2") or selectedRadio -- not currently implemented
+					selectedRadio = findRadioDisplayName("HF2", "HF-2", "HF 2", "AN/ARC-190 HF2", "ARC-190 HF2") or selectedRadio
 				elseif selectorPosition == 8 then
-					selectedRadio = findRadioDisplayName("VHF AM(ARC-210)", "VHF AM", "ARC-210") or selectedRadio -- not currently implemented
+					selectedRadio = findRadioDisplayName("VHF AM (ARC-210)", "VHF AM", "ARC-210") or selectedRadio
 				elseif selectorPosition == 9 then
 					selectedRadio = findRadioDisplayName("PVT", "PVT 1", "PVT-1") or selectedRadio
 				end
@@ -594,7 +609,7 @@ function getSelectedRadio(dcsId)
 	return selectedRadio
 end
 
-local function radioNamesMatch(nameA, nameB)
+function radioNamesMatch(nameA, nameB)
 	if nameA == nil or nameB == nil then
 		return false
 	end
@@ -604,6 +619,26 @@ local function radioNamesMatch(nameA, nameB)
 
 	if normalizedA == normalizedB then
 		return true
+	end
+
+	local function detectBand(normalizedName)
+		if base.string.find(normalizedName, "vhf", 1, true) ~= nil then
+			return "vhf"
+		end
+		if base.string.find(normalizedName, "uhf", 1, true) ~= nil then
+			return "uhf"
+		end
+		if base.string.find(normalizedName, "hf", 1, true) ~= nil then
+			return "hf"
+		end
+		return ""
+	end
+
+	-- Avoid false-positive substring matches between HF/UHF/VHF names.
+	local bandA = detectBand(normalizedA)
+	local bandB = detectBand(normalizedB)
+	if bandA ~= "" and bandB ~= "" and bandA ~= bandB then
+		return false
 	end
 
 	return base.string.find(normalizedA, normalizedB, 1, true) ~= nil

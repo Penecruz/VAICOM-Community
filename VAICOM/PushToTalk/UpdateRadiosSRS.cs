@@ -750,8 +750,28 @@ namespace VAICOM
                     return false;
                 }
 
-                return normalizedA.Equals(normalizedB, StringComparison.OrdinalIgnoreCase)
-                    || normalizedA.Contains(normalizedB)
+                if (normalizedA.Equals(normalizedB, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                string DetectBand(string normalizedName)
+                {
+                    if (normalizedName.Contains("vhf")) return "vhf";
+                    if (normalizedName.Contains("uhf")) return "uhf";
+                    if (normalizedName.Contains("hf")) return "hf";
+                    return string.Empty;
+                }
+
+                // Prevent false positives like HF1 matching UHF1/VHF1 by substring.
+                string bandA = DetectBand(normalizedA);
+                string bandB = DetectBand(normalizedB);
+                if (!string.IsNullOrEmpty(bandA) && !string.IsNullOrEmpty(bandB) && !bandA.Equals(bandB, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                return normalizedA.Contains(normalizedB)
                     || normalizedB.Contains(normalizedA);
             }
 
