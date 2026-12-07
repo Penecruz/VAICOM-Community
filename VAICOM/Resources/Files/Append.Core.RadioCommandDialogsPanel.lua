@@ -253,6 +253,8 @@ function checkRadioCommunicatorAvailability(target, communicator, communicatorId
 	end
 	return false
 end
+local refreshC130JCommTunePage
+
 function selectCommunicatorDeviceId(targetCommunicator)
 	if data.intercomId == nil or data.communicators == nil then	
 		return nil
@@ -380,6 +382,9 @@ function selectAndTuneCommunicator(targetCommunicator)
 					if communicator.AM and communicator.FM then --try only setting modulation for radios that have both AM and FM.
 						commDevice:set_modulation(freqMod.modulation)
 					end
+					if dcsId == "C-130J-30" then
+						refreshC130JCommTunePage(communicatorId, freqMod.frequency)
+					end
 					break
 				end
 			end
@@ -414,10 +419,344 @@ end
 function turnRadioKnob(args)
 	local commDevice = args.commDevice
 	commDevice:performClickableAction(args.clickableId, args.direction)
-	
+
 	-- nil means don't reschedule
 	return nil 
 end
+
+local function runDeviceCommand(args)
+	if args == nil then
+		return nil
+	end
+	local device = args.device
+	local command = args.command
+	local value = args.value
+	local deviceId = args.deviceId
+	local label = args.label or ""
+	if device == nil or command == nil or value == nil then
+		base.print(base.string.format("VAICOM C130J MU tune diag: skip dev=%s cmd=%s val=%s label=%s", base.tostring(deviceId), base.tostring(command), base.tostring(value), base.tostring(label)))
+		return nil
+	end
+
+	-- Closest to keybind path: dispatch_action(deviceId, command, value).
+	if base.dispatch_action ~= nil and deviceId ~= nil then
+		local ok, err = base.pcall(function()
+			base.dispatch_action(deviceId, command, value)
+		end)
+		if ok then
+			base.print(base.string.format("VAICOM C130J MU tune diag: send method=dispatch_action dev=%s cmd=%s val=%s label=%s", base.tostring(deviceId), base.tostring(command), base.tostring(value), base.tostring(label)))
+			return nil
+		else
+			base.print(base.string.format("VAICOM C130J MU tune diag: dispatch_action failed dev=%s cmd=%s err=%s", base.tostring(deviceId), base.tostring(command), base.tostring(err)))
+		end
+	end
+
+	-- Fallback to direct device methods.
+	if device.performClickableAction ~= nil then
+		device:performClickableAction(command, value)
+		base.print(base.string.format("VAICOM C130J MU tune diag: send method=performClickableAction dev=%s cmd=%s val=%s label=%s", base.tostring(deviceId), base.tostring(command), base.tostring(value), base.tostring(label)))
+		return nil
+	end
+
+	if device.set_command ~= nil then
+		device:set_command(command, value)
+		base.print(base.string.format("VAICOM C130J MU tune diag: send method=set_command dev=%s cmd=%s val=%s label=%s", base.tostring(deviceId), base.tostring(command), base.tostring(value), base.tostring(label)))
+		return nil
+	end
+
+	if device.SetCommand ~= nil then
+		device:SetCommand(command, value)
+		base.print(base.string.format("VAICOM C130J MU tune diag: send method=SetCommand dev=%s cmd=%s val=%s label=%s", base.tostring(deviceId), base.tostring(command), base.tostring(value), base.tostring(label)))
+		return nil
+	end
+
+	base.print(base.string.format("VAICOM C130J MU tune diag: no command method dev=%s cmd=%s val=%s label=%s", base.tostring(deviceId), base.tostring(command), base.tostring(value), base.tostring(label)))
+	return nil
+end
+
+local function queueMomentaryCommand(device, command, startTime, deviceId, label)
+	if device == nil or command == nil then
+		return startTime
+	end
+	local pressTime = startTime
+	local releaseTime = startTime + 0.15
+	base.timer.scheduleFunction(runDeviceCommand, {
+		device = device,
+		command = command,
+		value = 1,
+		deviceId = deviceId,
+		label = label,
+	}, pressTime)
+	base.timer.scheduleFunction(runDeviceCommand, {
+		device = device,
+		command = command,
+		value = 0,
+		deviceId = deviceId,
+		label = label,
+	}, releaseTime)
+	return startTime + 1.0
+end
+
+local function runIndicatorProbe(args)
+	if args == nil then
+		return nil
+	end
+	local ids = {5, 6, 7, 18, 19}
+	for _, id in base.pairs(ids) do
+		local ind = getListIndicatorValue(id)
+		if ind ~= nil then
+			base.print(base.string.format(
+				"VAICOM C130J MU tune diag: probe=%s id=%s mode=%s page=%s l0=%s r0=%s scratch=%s",
+				base.tostring(args.tag), base.tostring(id), base.tostring(ind["mode_name"]), base.tostring(ind["page_idx"]),
+				base.tostring(ind["txt_pt_0"]), base.tostring(ind["txt_pt_7"]), base.tostring(ind["cni_scratchpad"])))
+		else
+			base.print(base.string.format("VAICOM C130J MU tune diag: probe=%s id=%s unavailable", base.tostring(args.tag), base.tostring(id)))
+		end
+	end
+	return nil
+end
+
+local function runC130JIndicatorScan(args)
+	if args == nil then
+		return nil
+	end
+	local minId = args.minId or 1
+	local maxId = args.maxId or 60
+	for id = minId, maxId do
+		local raw = base.list_indication(id)
+		if raw ~= nil and raw ~= "" then
+			if base.string.find(raw, "COMM TUNE") or base.string.find(raw, "mode_name") or base.string.find(raw, "cni") or base.string.find(raw, "CNI") then
+				local compact = base.string.gsub(raw, "\n", " | ")
+				if base.string.len(compact) > 240 then
+					compact = base.string.sub(compact, 1, 240)
+				end
+				base.print(base.string.format("VAICOM C130J MU tune diag: scan id=%s raw=%s", base.tostring(id), compact))
+			end
+		end
+	end
+	return nil
+end
+
+local C130J_MANUAL_PROBE_MAP = {
+	pilot = {
+		[1112] = "P_COMM_TUNE", [1169] = "P_CLR", [1138] = "P_DOT",
+		[1137] = "P_0", [1128] = "P_1", [1129] = "P_2", [1130] = "P_3", [1131] = "P_4", [1132] = "P_5", [1133] = "P_6", [1134] = "P_7", [1135] = "P_8", [1136] = "P_9",
+		[1100] = "P_L1", [1101] = "P_L2", [1102] = "P_L3", [1103] = "P_L4", [1104] = "P_L5", [1105] = "P_L6",
+		[1106] = "P_R1", [1107] = "P_R2", [1108] = "P_R3", [1109] = "P_R4", [1110] = "P_R5", [1111] = "P_R6",
+	},
+	copilot = {
+		[1182] = "CP_COMM_TUNE", [1239] = "CP_CLR", [1207] = "CP_DOT",
+		[1208] = "CP_0", [1198] = "CP_1", [1199] = "CP_2", [1200] = "CP_3", [1201] = "CP_4", [1202] = "CP_5", [1203] = "CP_6", [1204] = "CP_7", [1205] = "CP_8", [1206] = "CP_9",
+		[1170] = "CP_L1", [1171] = "CP_L2", [1172] = "CP_L3", [1173] = "CP_L4", [1174] = "CP_L5", [1175] = "CP_L6",
+		[1176] = "CP_R1", [1177] = "CP_R2", [1178] = "CP_R3", [1179] = "CP_R4", [1180] = "CP_R5", [1181] = "CP_R6",
+	},
+	aug = {
+		[1252] = "A_COMM_TUNE", [1309] = "A_CLR", [1277] = "A_DOT",
+		[1278] = "A_0", [1268] = "A_1", [1269] = "A_2", [1270] = "A_3", [1271] = "A_4", [1272] = "A_5", [1273] = "A_6", [1274] = "A_7", [1275] = "A_8", [1276] = "A_9",
+		[1240] = "A_L1", [1241] = "A_L2", [1242] = "A_L3", [1243] = "A_L4", [1244] = "A_L5", [1245] = "A_L6",
+		[1246] = "A_R1", [1247] = "A_R2", [1248] = "A_R3", [1249] = "A_R4", [1250] = "A_R5", [1251] = "A_R6",
+	},
+}
+
+local function runC130JManualPressProbe()
+	if base.vaicom == nil or base.vaicom.c130jManualProbeEnabled ~= true then
+		return
+	end
+	local panel = base.GetDevice(0)
+	if panel == nil or panel.get_argument_value == nil then
+		return
+	end
+	local seat = base.get_param_handle("SEAT"):get()
+	local map = C130J_MANUAL_PROBE_MAP.pilot
+	local seatName = "pilot"
+	if seat == 1 then
+		map = C130J_MANUAL_PROBE_MAP.copilot
+		seatName = "copilot"
+	elseif seat == 3 then
+		map = C130J_MANUAL_PROBE_MAP.aug
+		seatName = "aug"
+	end
+
+	if base.vaicom.c130jManualProbeState == nil then
+		base.vaicom.c130jManualProbeState = { prev = {}, last = {} }
+	end
+	local st = base.vaicom.c130jManualProbeState
+	local now = base.Export.LoGetModelTime and base.Export.LoGetModelTime() or 0
+
+	for arg, keyName in base.pairs(map) do
+		local v = panel:get_argument_value(arg) or 0
+		local prev = st.prev[arg] or 0
+		if v > 0.5 and prev <= 0.5 then
+			local last = st.last[arg] or -999
+			if (now - last) > 0.05 then
+				st.last[arg] = now
+				base.print(base.string.format("VAICOM C130J MU tune diag: manual_press seat=%s arg=%s key=%s val=%.3f", base.tostring(seatName), base.tostring(arg), base.tostring(keyName), v))
+			end
+		end
+		st.prev[arg] = v
+	end
+end
+
+local function runC130JCommRetry(args)
+	if args == nil or refreshC130JCommTunePage == nil then
+		return nil
+	end
+	refreshC130JCommTunePage(args.communicatorId, args.frequencyHz, args.retriesLeft)
+	return nil
+end
+
+
+refreshC130JCommTunePage = function(communicatorId, frequencyHz, retriesLeft)
+	-- C-130J CNI command ids from Cockpit/Scripts/command_defs.lua Try select indes enter data and LSK the correct radio that is active. This should drop the new freq in, like manual process.
+	local seat = base.get_param_handle("SEAT"):get()
+	local cniCfg = nil
+	if seat == 1 then
+		cniCfg = { label = "copilot", deviceId = 33 }
+	elseif seat == 3 then
+		cniCfg = { label = "aug", deviceId = 34 }
+	else
+		cniCfg = { label = "pilot", deviceId = 32 }
+	end
+
+	local cniArgMap = nil
+	if seat == 1 then
+		cniArgMap = {
+			commTune = 1182,
+			clr = 1239,
+			dot = 1207,
+			digit = { [0] = 1208, [1] = 1198, [2] = 1199, [3] = 1200, [4] = 1201, [5] = 1202, [6] = 1203, [7] = 1204, [8] = 1205, [9] = 1206 },
+			rowRight = { [7] = 1176, [9] = 1177, [6] = 1178, [8] = 1179, [10] = 1180, [11] = 1181 },
+		}
+	elseif seat == 3 then
+		cniArgMap = {
+			commTune = 1252,
+			clr = 1309,
+			dot = 1277,
+			digit = { [0] = 1278, [1] = 1268, [2] = 1269, [3] = 1270, [4] = 1271, [5] = 1272, [6] = 1273, [7] = 1274, [8] = 1275, [9] = 1276 },
+			rowRight = { [7] = 1246, [9] = 1247, [6] = 1248, [8] = 1249, [10] = 1250, [11] = 1251 },
+		}
+	else
+		cniArgMap = {
+			commTune = 1112,
+			clr = 1169,
+			dot = 1138,
+			digit = { [0] = 1137, [1] = 1128, [2] = 1129, [3] = 1130, [4] = 1131, [5] = 1132, [6] = 1133, [7] = 1134, [8] = 1135, [9] = 1136 },
+			rowRight = { [7] = 1106, [9] = 1107, [6] = 1108, [8] = 1109, [10] = 1110, [11] = 1111 },
+		}
+	end
+
+	local rowSelectRight = cniArgMap.rowRight[communicatorId]
+	local panelDevice = base.GetDevice(0)
+	local cniIndicatorId = 8
+	if seat == 1 then
+		cniIndicatorId = 9
+	elseif seat == 3 then
+		cniIndicatorId = 10
+	end
+
+	local frequencyMhz = base.tonumber(frequencyHz or 0) / 1000000
+	local frequencyTextDot = nil
+	if frequencyMhz > 0 then
+		local raw = base.string.format("%.3f", frequencyMhz)
+		raw = base.string.gsub(raw, "0+$", "")
+		if base.string.sub(raw, -1) == "." then
+			raw = raw .. "0"
+		end
+		frequencyTextDot = raw
+	end
+
+	local ind = getListIndicatorValue(cniIndicatorId)
+	local cniTitle = ind and ind["cni_title"] or nil
+	local cniPage = ind and ind["page_idx"] or nil
+	local retries = retriesLeft
+	if retries == nil then
+		retries = 2
+	end
+	local titleUpper = base.string.upper(base.tostring(cniTitle or ""))
+	local onCommIndex = (base.string.find(titleUpper, "COMM TUNE INDEX", 1, true) ~= nil) or (base.string.find(titleUpper, "COMM TUN", 1, true) ~= nil)
+	local rowSelectCommand = rowSelectRight
+	base.print(base.string.format(
+		"VAICOM C130J MU tune diag: seat=%s cni=%s dev=%s ind=%s title=%s page=%s commId=%s rowCmd=%s rowSide=%s freqHz=%s dot=%s",
+		base.tostring(seat), base.tostring(cniCfg.label), base.tostring(cniCfg.deviceId), base.tostring(cniIndicatorId), base.tostring(cniTitle), base.tostring(cniPage), base.tostring(communicatorId), base.tostring(rowSelectCommand), "right",
+		base.tostring(frequencyHz), base.tostring(frequencyTextDot)))
+
+	local function enqueueDeviceMomentary(queue, executeAt, deviceId, command, label)
+		if command == nil then
+			return executeAt
+		end
+		-- Mirror slower manual input cadence seen in cockpit key logs.(not sure if this will actually work??)
+		base.table.insert(queue, { executeAt = executeAt, device = deviceId, command = command, value = 1, label = label, source = "c130j_mu" })
+		base.table.insert(queue, { executeAt = executeAt + 0.15, device = deviceId, command = command, value = 0, label = label, source = "c130j_mu" })
+		return executeAt + 0.75
+	end
+
+	if panelDevice == nil then
+		base.print("VAICOM C130J MU tune diag: mainpanel device unavailable dev=0")
+		return
+	end
+
+	if base.vaicom == nil or base.vaicom.devicecontrol == nil or base.vaicom.devicecontrol.queue == nil then
+		base.print("VAICOM C130J MU tune diag: devicecontrol queue unavailable")
+		return
+	end
+
+	local now = base.Export.LoGetModelTime and base.Export.LoGetModelTime() or 0
+	local t = now + 0.02
+	local queue = base.vaicom.devicecontrol.queue
+	base.print(base.string.format("VAICOM C130J MU tune diag: dispatch=devicecontrol dev=%s text=%s", base.tostring(cniCfg.deviceId), base.tostring(frequencyTextDot)))
+
+	local onCommPage = (base.string.find(titleUpper, "COMM TUNE", 1, true) ~= nil) or (base.string.find(titleUpper, "COMM TUN", 1, true) ~= nil)
+	if not onCommPage and retries > 0 then
+		t = enqueueDeviceMomentary(queue, t, 0, cniArgMap.commTune, "pre:force_comm_page")
+		base.print(base.string.format("VAICOM C130J MU tune diag: comm page not active title=%s retry=%s", base.tostring(cniTitle), base.tostring(retries)))
+		base.vaicom.devicecontrol.busy = true
+		base.timer.scheduleFunction(runC130JCommRetry, { communicatorId = communicatorId, frequencyHz = frequencyHz, retriesLeft = retries - 1 }, now + 0.70)
+		return
+	end
+
+	if base.vaicom.c130jIndicatorScanDone ~= true then
+		base.vaicom.c130jIndicatorScanDone = true
+		base.timer.scheduleFunction(runC130JIndicatorScan, { minId = 1, maxId = 80 }, t + 0.10)
+	end
+	base.timer.scheduleFunction(runIndicatorProbe, { tag = "before" }, t + 0.05)
+
+	-- Do not steer via CNBP: keep input seat-local to the active CNI. (this didn't work!)
+	
+	base.print("VAICOM C130J MU tune diag: seat-local path (no CNBP pre-command)")
+	
+	-- Manual flow often starts with COMM TUNE even when the index is already visible.
+	t = enqueueDeviceMomentary(queue, t, 0, cniArgMap.commTune, "cmd:comm_tune")
+	if frequencyTextDot ~= nil and frequencyTextDot ~= "" then
+		for i = 1, #frequencyTextDot do
+			local ch = base.string.sub(frequencyTextDot, i, i)
+			local command = nil
+			if ch == "." then
+				command = cniArgMap.dot
+			else
+				local digit = base.tonumber(ch)
+				if digit ~= nil then
+					command = cniArgMap.digit[digit]
+				end
+			end
+			if command ~= nil then
+				t = enqueueDeviceMomentary(queue, t, 0, command, "cmd:key_" .. base.tostring(ch))
+			end
+		end
+	end
+
+	if rowSelectCommand ~= nil then
+		-- Give MU parser a short pause before commit, similar to manual input.
+		t = t + 0.35
+		t = enqueueDeviceMomentary(queue, t, 0, rowSelectCommand, "cmd:row_commit")
+	else
+		base.print(base.string.format("VAICOM C130J MU tune diag: missing row command for commId=%s", base.tostring(communicatorId)))
+	end
+
+	base.timer.scheduleFunction(runIndicatorProbe, { tag = "after-queue" }, t + 0.20)
+	base.print(base.string.format("VAICOM C130J MU tune diag: queued actions=%s busy_before=%s cadence=slow", base.tostring(#queue), base.tostring(base.vaicom.devicecontrol.busy)))
+	base.vaicom.devicecontrol.busy = true
+end
+
 -- Thanks to the amazing DCS SRS folk for their logic and permission
 -- to use parts of their codebase for the below functions to get the
 -- currently selected radio in modules that use a radio selector.
@@ -1141,13 +1480,42 @@ end
 base.vaicom = base.vaicom or {}
 local function vaicom_loop()
 	local 	JSON    	= base.require('JSON') -- is it really needed? had a weird error, maybe it was something else causing a issue
+	runC130JManualPressProbe()
 	if base.vaicom and base.vaicom.devicecontrol and base.vaicom.devicecontrol.busy then
 		local now = base.Export.LoGetModelTime and base.Export.LoGetModelTime() or 0
 		while #base.vaicom.devicecontrol.queue > 0 and base.vaicom.devicecontrol.queue[1].executeAt <= now do
 			local action = base.table.remove(base.vaicom.devicecontrol.queue, 1)
 			local dev = base.GetDevice(action.device)
-			if dev and dev.performClickableAction then
-				dev:performClickableAction(action.command, action.value)
+			if action and action.source == "c130j_mu" then
+				base.print(base.string.format("VAICOM C130J MU tune diag: dequeue dev=%s cmd=%s val=%s label=%s qleft=%s", base.tostring(action.device), base.tostring(action.command), base.tostring(action.value), base.tostring(action.label), base.tostring(#base.vaicom.devicecontrol.queue)))
+			end
+			local handled = false
+			if action and action.source == "c130j_mu" then
+				local dispatchFn = base.dispatch_action or dispatch_action
+				if base.type(dispatchFn) == "function" then
+					local ok, err = base.pcall(function()
+						dispatchFn(action.device, action.command, action.value)
+					end)
+					if ok then
+						handled = true
+						base.print(base.string.format("VAICOM C130J MU tune diag: dequeue method=dispatch_action dev=%s cmd=%s val=%s", base.tostring(action.device), base.tostring(action.command), base.tostring(action.value)))
+					else
+						base.print(base.string.format("VAICOM C130J MU tune diag: dispatch_action failed dev=%s cmd=%s err=%s", base.tostring(action.device), base.tostring(action.command), base.tostring(err)))
+					end
+				end
+			end
+			if (not handled) and dev and dev.performClickableAction then
+				if action and action.source == "c130j_mu" then
+					dev:performClickableAction(action.command, action.value, false)
+				else
+					dev:performClickableAction(action.command, action.value)
+				end
+			elseif (not handled) and dev and dev.set_command then
+				dev:set_command(action.command, action.value)
+			elseif (not handled) and dev and dev.SetCommand then
+				dev:SetCommand(action.command, action.value)
+			elseif action and action.source == "c130j_mu" then
+				base.print(base.string.format("VAICOM C130J MU tune diag: dequeue failed no method dev=%s", base.tostring(action.device)))
 			end
 		end
 		if #base.vaicom.devicecontrol.queue == 0 then
@@ -6351,6 +6719,8 @@ base.vaicom.devicecontrol = {
 	queue = {},
 	busy = false,
 }
+base.vaicom.c130jManualProbeEnabled = true
+base.vaicom.c130jManualProbeState = nil
 base.vaicom.init = {
 	start = function(self)	 
 		Gui.SetupApplicationUpdateCallback()

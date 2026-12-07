@@ -85,6 +85,7 @@ namespace VAICOM
                     {"F-104G" ,             new radioslotdevicelist() { Slot_map_INT = {5,6,7}, Slot_map_SRS = {5,6,7}, Slot_map_CUS = {5,6,7} } },
                     {"F-104S" ,             new radioslotdevicelist() { Slot_map_INT = {0,0,0}, Slot_map_SRS = {0,0,0}, Slot_map_CUS = {0,0,0} } },
                     {"TF-104G" ,            new radioslotdevicelist() { Slot_map_INT = {0,0,0}, Slot_map_SRS = {0,0,0}, Slot_map_CUS = {0,0,0} } },
+                    {"F-104" ,              new radioslotdevicelist() { Slot_map_INT = {5,6,7}, Slot_map_SRS = {5,6,7}, Slot_map_CUS = {5,6,7} } },
 
                     {"Mirage-F1" ,          new radioslotdevicelist() { Slot_map_INT = {6,7,0}, Slot_map_SRS = {6,7,0}, Slot_map_CUS = {0,0,0} } },
                     {"MB-339A" ,            new radioslotdevicelist() { Slot_map_INT = {6,7,0}, Slot_map_SRS = {6,7,0}, Slot_map_CUS = {0,0,0} } },
@@ -189,6 +190,7 @@ namespace VAICOM
                     {"MiG-29 Fulcrum" ,     new radioslotlist() { Slot_map = { "VHF/UHF R-862", "VHF R-855UM", "" } } },
                     {"C-130J-30" ,  new radioslotlist() { Slot_map = { "INTERCOM", "UHF-1", "UHF-2", "VHF-1", "VHF-2", "HF-1", "HF-2", "VHF AM(ARC-210)", "PVT" } } },
                     {"F-100D" ,     new radioslotlist() { Slot_map = { "Radio AN/ARC-34", "", ""} } },
+                    {"F-104" ,      new radioslotlist() { Slot_map = { "UHF (ARC-552)", "EMERGENCY UHF (TR-3)", "" } } },
                     {"F-22A" ,      new radioslotlist() { Slot_map = { "VHF AM", "UHF", "VHF FM" } } }, //Pene WIP
 
                 };
@@ -275,6 +277,7 @@ namespace VAICOM
                     {"MiG-29 Fulcrum" ,     new radioslotlist() { Slot_map = { "VHF/UHF R-862", "", "" } } },           
                     {"C-130J-30" ,  new radioslotlist() { Slot_map = { "Intercom", "AN/ARC-164 UHF1", "AN/ARC-164 UHF2", "AN/ARC-222 VHF1", "AN/ARC-222 VHF2", "AN/ARC-190  HF1", "AN/ARC-190 HF2", "AN/ARC-210 SAT", "PVT" } } },
                     {"F-100D" ,     new radioslotlist() { Slot_map = { "AN/ARC-34", "", ""} } },
+                    {"F-104" ,      new radioslotlist() { Slot_map = { "UHF (ARC-552)", "EMER UHF (TR-3)", "" } } },
                     {"F-22A" ,      new radioslotlist() { Slot_map = { "AN/ARC-210 G5 V/UHF", "AN/ARC-210 V/UHF G5", "VHF FM" } } }, //Pene WIP
                 };
             }
