@@ -6,11 +6,11 @@
       "isbeta": false,
       "isdev": false,
       "productid": 1,
-      "releasedate": 20261202,
-      "version": 3203,
-      "versionstring": "3.2.0.3",
-      "downloadurl": "https://github.com/Penecruz/VAICOM-Community/releases/download/v3.2.0.3/VAICOMPRO.zip",
-      "releasenotes": "HOTFIX 2 - 3.2.0.3 \n - Fix F-14A variants not being detected as supported module in AIRIO. "
+      "releasedate": 20261212,
+      "version": 3205,
+      "versionstring": "3.2.0.5",
+      "downloadurl": "https://github.com/Penecruz/VAICOM-Community/releases/download/v3.2.0.5/VAICOMPRO.zip",
+      "releasenotes": "Release - 3.2.0.5 \n - Add F-104 Starfighter as supported module.\n - Add HF 1/2 radio handling for C-130J-30 "
     }
   ]
 }
