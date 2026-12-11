@@ -725,13 +725,13 @@ refreshC130JCommTunePage = function(communicatorId, frequencyHz, retriesLeft)
 		return
 	end
 
-	if base.vaicom.c130jIndicatorScanDone ~= true then
-		base.vaicom.c130jIndicatorScanDone = true
-		base.timer.scheduleFunction(runC130JIndicatorScan, { minId = 1, maxId = 80 }, t + 0.10)
-	end
-	base.timer.scheduleFunction(runIndicatorProbe, { tag = "before" }, t + 0.05)
+	-- if base.vaicom.c130jIndicatorScanDone ~= true then -- This was a failed attempt to scan the CNI indicators for debugging, removed while I think!
+	-- 	base.vaicom.c130jIndicatorScanDone = true
+	-- 	base.timer.scheduleFunction(runC130JIndicatorScan, { minId = 1, maxId = 80 }, t + 0.10)
+	-- end
+	-- base.timer.scheduleFunction(runIndicatorProbe, { tag = "before" }, t + 0.05)
 
-	-- Do not steer via CNBP: keep input seat-local to the active CNI. (this didn't work!)
+	-- Do not try to steer via CNBP: keep input seat-local to the active CNI. (this didn't work!)
 	
 	base.print("VAICOM C130J MU tune diag: seat-local path (no CNBP pre-command)")
 	
@@ -763,7 +763,7 @@ refreshC130JCommTunePage = function(communicatorId, frequencyHz, retriesLeft)
 		base.print(base.string.format("VAICOM C130J MU tune diag: missing row command for commId=%s", base.tostring(communicatorId)))
 	end
 
-	base.timer.scheduleFunction(runIndicatorProbe, { tag = "after-queue" }, t + 0.20)
+	-- base.timer.scheduleFunction(runIndicatorProbe, { tag = "after-queue" }, t + 0.20)
 	base.print(base.string.format("VAICOM C130J MU tune diag: queued actions=%s busy_before=%s cadence=slow", base.tostring(#queue), base.tostring(base.vaicom.devicecontrol.busy)))
 	base.vaicom.devicecontrol.busy = true
 end
@@ -1491,7 +1491,7 @@ end
 base.vaicom = base.vaicom or {}
 local function vaicom_loop()
 	local 	JSON    	= base.require('JSON') -- is it really needed? had a weird error, maybe it was something else causing a issue
-	runC130JManualPressProbe()
+	-- runC130JManualPressProbe()
 	if base.vaicom and base.vaicom.devicecontrol and base.vaicom.devicecontrol.busy then
 		local now = base.Export.LoGetModelTime and base.Export.LoGetModelTime() or 0
 		while #base.vaicom.devicecontrol.queue > 0 and base.vaicom.devicecontrol.queue[1].executeAt <= now do
@@ -6752,9 +6752,9 @@ base.vaicom.devicecontrol = {
 	queue = {},
 	busy = false,
 }
-base.vaicom.c130jManualProbeEnabled = true
+base.vaicom.c130jManualProbeEnabled = false
 base.vaicom.c130jManualProbeState = nil
-base.vaicom.c130jDeviceProbeEnabled = true
+base.vaicom.c130jDeviceProbeEnabled = false
 base.vaicom.c130jDeviceProbeDone = false
 base.vaicom.init = {
 	start = function(self)	 
