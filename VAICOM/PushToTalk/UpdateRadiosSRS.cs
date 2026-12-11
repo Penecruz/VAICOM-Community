@@ -445,7 +445,14 @@ namespace VAICOM
                                 RadioDevices.Radio2.intercom = radiounit.intercom;
                                 RadioDevices.Radio2.AM = radiounit.AM;
                                 RadioDevices.Radio2.FM = radiounit.FM;
-                                RadioDevices.Radio2.on = radiounit.on;
+                                RadioDevices.Radio2.on = radiounit.on
+                                    || (!string.IsNullOrWhiteSpace(State.currentstate.id)
+                                        && State.currentstate.id.IndexOf("F-104", StringComparison.OrdinalIgnoreCase) >= 0
+                                        && radiounit.isavailable
+                                        && (radiounit.deviceid.Equals(7)
+                                            || (!string.IsNullOrWhiteSpace(radiounit.displayName)
+                                                && (radiounit.displayName.IndexOf("TR-3", StringComparison.OrdinalIgnoreCase) >= 0
+                                                    || radiounit.displayName.IndexOf("EMERGENCY UHF", StringComparison.OrdinalIgnoreCase) >= 0))));
                                 RadioDevices.Radio2.frequency = radiounit.frequency.ToString();
                                 RadioDevices.Radio2.modulation = radiounit.modulation;
 
@@ -649,7 +656,14 @@ namespace VAICOM
                 RadioDevices.SEL.intercom = selectedRadio.intercom;
                 RadioDevices.SEL.AM = selectedRadio.AM;
                 RadioDevices.SEL.FM = selectedRadio.FM;
-                RadioDevices.SEL.on = selectedRadio.on;
+                RadioDevices.SEL.on = selectedRadio.on
+                    || (!string.IsNullOrWhiteSpace(State.currentstate.id)
+                        && State.currentstate.id.IndexOf("F-104", StringComparison.OrdinalIgnoreCase) >= 0
+                        && selectedRadio.isavailable
+                        && (selectedRadio.deviceid.Equals(7)
+                            || (!string.IsNullOrWhiteSpace(selectedRadio.displayName)
+                                && (selectedRadio.displayName.IndexOf("TR-3", StringComparison.OrdinalIgnoreCase) >= 0
+                                    || selectedRadio.displayName.IndexOf("EMERGENCY UHF", StringComparison.OrdinalIgnoreCase) >= 0))));
                 RadioDevices.SEL.frequency = selectedRadio.frequency.ToString();
                 RadioDevices.SEL.modulation = selectedRadio.modulation;
                 RadioDevices.SEL.name = selectedName;
@@ -736,6 +750,7 @@ namespace VAICOM
                         break;
                 }
             }
+
 
             private static string NormalizeRadioName(string name)
             {

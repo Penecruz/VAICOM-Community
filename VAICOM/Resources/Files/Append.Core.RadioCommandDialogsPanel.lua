@@ -618,40 +618,23 @@ refreshC130JCommTunePage = function(communicatorId, frequencyHz, retriesLeft)
 		cniCfg = { label = "pilot", deviceId = 32 }
 	end
 
-	local cniArgMap = nil
-	if seat == 1 then
-		cniArgMap = {
-			commTune = 1182,
-			clr = 1239,
-			dot = 1207,
-			digit = { [0] = 1208, [1] = 1198, [2] = 1199, [3] = 1200, [4] = 1201, [5] = 1202, [6] = 1203, [7] = 1204, [8] = 1205, [9] = 1206 },
-			rowRight = { [7] = 1176, [9] = 1177, [6] = 1178, [8] = 1179, [10] = 1180, [11] = 1181 },
-		}
-	elseif seat == 3 then
-		cniArgMap = {
-			commTune = 1252,
-			clr = 1309,
-			dot = 1277,
-			digit = { [0] = 1278, [1] = 1268, [2] = 1269, [3] = 1270, [4] = 1271, [5] = 1272, [6] = 1273, [7] = 1274, [8] = 1275, [9] = 1276 },
-			rowRight = { [7] = 1246, [9] = 1247, [6] = 1248, [8] = 1249, [10] = 1250, [11] = 1251 },
-		}
-	else
-		cniArgMap = {
-			commTune = 1112,
-			clr = 1169,
-			dot = 1138,
-			digit = { [0] = 1137, [1] = 1128, [2] = 1129, [3] = 1130, [4] = 1131, [5] = 1132, [6] = 1133, [7] = 1134, [8] = 1135, [9] = 1136 },
-			rowRight = { [7] = 1106, [9] = 1107, [6] = 1108, [8] = 1109, [10] = 1110, [11] = 1111 },
-		}
-	end
+	local cniCmdMap = {
+		commTune = 3013,
+		clr = 3029,
+		dot = 3041,
+		digit = { [0] = 3030, [1] = 3031, [2] = 3032, [3] = 3033, [4] = 3034, [5] = 3035, [6] = 3036, [7] = 3037, [8] = 3038, [9] = 3039 },
+		rowRight = { [7] = 3007, [9] = 3008, [6] = 3009, [8] = 3010, [10] = 3011, [11] = 3012 },
+	}
 
-	local rowSelectRight = cniArgMap.rowRight[communicatorId]
-	local panelDevice = base.GetDevice(0)
+	local rowSelectRight = cniCmdMap.rowRight[communicatorId]
 	local cniIndicatorId = 8
+	local cniProbeArg = 1112
 	if seat == 1 then
 		cniIndicatorId = 9
+		cniProbeArg = 1182
 	elseif seat == 3 then
 		cniIndicatorId = 10
+		cniProbeArg = 1252
 	end
 
 	local frequencyMhz = base.tonumber(frequencyHz or 0) / 1000000
@@ -690,9 +673,18 @@ refreshC130JCommTunePage = function(communicatorId, frequencyHz, retriesLeft)
 		return executeAt + 0.75
 	end
 
-	if panelDevice == nil then
-		base.print("VAICOM C130J MU tune diag: mainpanel device unavailable dev=0")
-		return
+	local function enqueueArgVerify(queue, executeAt, deviceId, argId, threshold, label)
+		if argId == nil then
+			return
+		end
+		base.table.insert(queue, {
+			executeAt = executeAt,
+			device = deviceId,
+			command = argId,
+			value = threshold or 0.5,
+			label = label,
+			source = "c130j_mu_verify",
+		})
 	end
 
 	if base.vaicom == nil or base.vaicom.devicecontrol == nil or base.vaicom.devicecontrol.queue == nil then
@@ -705,9 +697,28 @@ refreshC130JCommTunePage = function(communicatorId, frequencyHz, retriesLeft)
 	local queue = base.vaicom.devicecontrol.queue
 	base.print(base.string.format("VAICOM C130J MU tune diag: dispatch=devicecontrol dev=%s text=%s", base.tostring(cniCfg.deviceId), base.tostring(frequencyTextDot)))
 
+	if base.vaicom.c130jDeviceProbeEnabled == true and base.vaicom.c130jDeviceProbeDone ~= true then
+		base.vaicom.c130jDeviceProbeDone = true
+		local probeCandidates = { cniCfg.deviceId, 32, 33, 34, 31, 35 }
+		local seen = {}
+		local probeStart = t
+		for _, devId in base.pairs(probeCandidates) do
+			if devId ~= nil and seen[devId] ~= true then
+				seen[devId] = true
+				t = enqueueDeviceMomentary(queue, t, devId, cniCmdMap.commTune, "devprobe:comm@" .. base.tostring(devId))
+				enqueueArgVerify(queue, t + 0.02, devId, cniProbeArg, 0.5, "devprobe:arg@" .. base.tostring(devId))
+				t = t + 0.20
+			end
+		end
+		base.print(base.string.format("VAICOM C130J MU tune diag: queued runtime device probe seat=%s arg=%s candidates=%s", base.tostring(cniCfg.label), base.tostring(cniProbeArg), base.tostring(#probeCandidates)))
+		base.vaicom.devicecontrol.busy = true
+		base.timer.scheduleFunction(runC130JCommRetry, { communicatorId = communicatorId, frequencyHz = frequencyHz, retriesLeft = retries }, now + (t - probeStart) + 0.35)
+		return
+	end
+
 	local onCommPage = (base.string.find(titleUpper, "COMM TUNE", 1, true) ~= nil) or (base.string.find(titleUpper, "COMM TUN", 1, true) ~= nil)
 	if not onCommPage and retries > 0 then
-		t = enqueueDeviceMomentary(queue, t, 0, cniArgMap.commTune, "pre:force_comm_page")
+		t = enqueueDeviceMomentary(queue, t, cniCfg.deviceId, cniCmdMap.commTune, "pre:force_comm_page")
 		base.print(base.string.format("VAICOM C130J MU tune diag: comm page not active title=%s retry=%s", base.tostring(cniTitle), base.tostring(retries)))
 		base.vaicom.devicecontrol.busy = true
 		base.timer.scheduleFunction(runC130JCommRetry, { communicatorId = communicatorId, frequencyHz = frequencyHz, retriesLeft = retries - 1 }, now + 0.70)
@@ -725,21 +736,21 @@ refreshC130JCommTunePage = function(communicatorId, frequencyHz, retriesLeft)
 	base.print("VAICOM C130J MU tune diag: seat-local path (no CNBP pre-command)")
 	
 	-- Manual flow often starts with COMM TUNE even when the index is already visible.
-	t = enqueueDeviceMomentary(queue, t, 0, cniArgMap.commTune, "cmd:comm_tune")
+	t = enqueueDeviceMomentary(queue, t, cniCfg.deviceId, cniCmdMap.commTune, "cmd:comm_tune")
 	if frequencyTextDot ~= nil and frequencyTextDot ~= "" then
 		for i = 1, #frequencyTextDot do
 			local ch = base.string.sub(frequencyTextDot, i, i)
 			local command = nil
 			if ch == "." then
-				command = cniArgMap.dot
+				command = cniCmdMap.dot
 			else
 				local digit = base.tonumber(ch)
 				if digit ~= nil then
-					command = cniArgMap.digit[digit]
+					command = cniCmdMap.digit[digit]
 				end
 			end
 			if command ~= nil then
-				t = enqueueDeviceMomentary(queue, t, 0, command, "cmd:key_" .. base.tostring(ch))
+				t = enqueueDeviceMomentary(queue, t, cniCfg.deviceId, command, "cmd:key_" .. base.tostring(ch))
 			end
 		end
 	end
@@ -747,7 +758,7 @@ refreshC130JCommTunePage = function(communicatorId, frequencyHz, retriesLeft)
 	if rowSelectCommand ~= nil then
 		-- Give MU parser a short pause before commit, similar to manual input.
 		t = t + 0.35
-		t = enqueueDeviceMomentary(queue, t, 0, rowSelectCommand, "cmd:row_commit")
+		t = enqueueDeviceMomentary(queue, t, cniCfg.deviceId, rowSelectCommand, "cmd:row_commit")
 	else
 		base.print(base.string.format("VAICOM C130J MU tune diag: missing row command for commId=%s", base.tostring(communicatorId)))
 	end
@@ -1488,9 +1499,31 @@ local function vaicom_loop()
 			local dev = base.GetDevice(action.device)
 			if action and action.source == "c130j_mu" then
 				base.print(base.string.format("VAICOM C130J MU tune diag: dequeue dev=%s cmd=%s val=%s label=%s qleft=%s", base.tostring(action.device), base.tostring(action.command), base.tostring(action.value), base.tostring(action.label), base.tostring(#base.vaicom.devicecontrol.queue)))
+			elseif action and action.source == "c130j_mu_verify" then
+				local panel = base.GetDevice(0)
+				local argVal = (panel and panel.get_argument_value) and panel:get_argument_value(action.command) or nil
+				local pass = (argVal ~= nil and argVal >= (action.value or 0.5))
+				base.print(base.string.format("VAICOM C130J MU tune diag: verify arg=%s val=%s expect>=%s pass=%s label=%s via_dev=%s", base.tostring(action.command), base.tostring(argVal), base.tostring(action.value), base.tostring(pass), base.tostring(action.label), base.tostring(action.device)))
+				local seat = base.get_param_handle("SEAT"):get()
+				local indId = 8
+				if seat == 1 then
+					indId = 9
+				elseif seat == 3 then
+					indId = 10
+				end
+				local raw = base.list_indication(indId)
+				if raw ~= nil and raw ~= "" then
+					local compact = base.string.gsub(raw, "\n", " | ")
+					if base.string.len(compact) > 180 then
+						compact = base.string.sub(compact, 1, 180)
+					end
+					base.print(base.string.format("VAICOM C130J MU tune diag: verify id%s=%s", base.tostring(indId), compact))
+				end
 			end
 			local handled = false
-			if action and action.source == "c130j_mu" then
+			if action and action.source == "c130j_mu_verify" then
+				handled = true
+			elseif action and action.source == "c130j_mu" then
 				local dispatchFn = base.dispatch_action or dispatch_action
 				if base.type(dispatchFn) == "function" then
 					local ok, err = base.pcall(function()
@@ -6721,6 +6754,8 @@ base.vaicom.devicecontrol = {
 }
 base.vaicom.c130jManualProbeEnabled = true
 base.vaicom.c130jManualProbeState = nil
+base.vaicom.c130jDeviceProbeEnabled = true
+base.vaicom.c130jDeviceProbeDone = false
 base.vaicom.init = {
 	start = function(self)	 
 		Gui.SetupApplicationUpdateCallback()

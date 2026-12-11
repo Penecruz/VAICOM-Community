@@ -50,6 +50,7 @@ namespace VAICOM
                         bool tomcat = State.currentstate.id.Contains("F-14");
                         bool strike = State.currentmodule.Equals(DCSmodules.LookupTable["F-15ESE"]);
                         bool viggen = State.currentstate.id.Contains("AJS37");
+                        bool starfighter = State.currentstate.id.Contains("F-104");
                         //bool tigerFC = State.currentmodule.Equals(DCSmodules.LookupTable["F-5E_FC"]);
                         bool fulcrum = State.currentstate.id.Contains("MiG-29");
 
@@ -70,6 +71,9 @@ namespace VAICOM
 
                             bool viggenfr24 = (viggen & radiounit.deviceid.Equals(30));//AM radio in testradio folder //maybe change radiounit.displayname here?
                             bool viggenfr22 = (viggen & radiounit.deviceid.Equals(31));//AM radio in testradio2 folder
+
+                            bool f104arc552 = (starfighter && radiounit.deviceid.Equals(6));
+                            bool f104tr3 = (starfighter && radiounit.deviceid.Equals(7));
 
                             bool fulcrum855 = (viper & radiounit.deviceid.Equals(52));
                             bool fulcrum862 = (viper & radiounit.deviceid.Equals(51));
@@ -100,7 +104,7 @@ namespace VAICOM
                                 // int is not part of radio count
                             }
 
-                            bool uhfcandidate = tomcat182 || vipervhf || harriercomm2 || strikecomm2 || viggenfr22 || fulcrum855 || (!viperuhf && !harriercomm1 && !viggenfr24 && !fulcrum862 &&(!tomcat && (radiounit.displayName.ToLower().Contains("uhf") || radiounit.AM & !radiounit.displayName.ToLower().Contains("vhf"))));
+                            bool uhfcandidate = f104tr3 || tomcat182 || vipervhf || harriercomm2 || strikecomm2 || viggenfr22 || fulcrum855 || (!f104arc552 && !viperuhf && !harriercomm1 && !viggenfr24 && !fulcrum862 &&(!tomcat && (radiounit.displayName.ToLower().Contains("uhf") || radiounit.AM & !radiounit.displayName.ToLower().Contains("vhf"))));
                             // UHF -> TX2
                             if (!deviceallocated && !allocatedUHF && uhfcandidate)
                             {
@@ -121,7 +125,14 @@ namespace VAICOM
                                 RadioDevices.Radio2.intercom = radiounit.intercom;
                                 RadioDevices.Radio2.AM = radiounit.AM;
                                 RadioDevices.Radio2.FM = radiounit.FM;
-                                RadioDevices.Radio2.on = radiounit.on;
+                                RadioDevices.Radio2.on = radiounit.on
+                                    || (!string.IsNullOrWhiteSpace(State.currentstate.id)
+                                        && State.currentstate.id.IndexOf("F-104", System.StringComparison.OrdinalIgnoreCase) >= 0
+                                        && radiounit.isavailable
+                                        && (radiounit.deviceid.Equals(7)
+                                            || (!string.IsNullOrWhiteSpace(radiounit.displayName)
+                                                && (radiounit.displayName.IndexOf("TR-3", System.StringComparison.OrdinalIgnoreCase) >= 0
+                                                    || radiounit.displayName.IndexOf("EMERGENCY UHF", System.StringComparison.OrdinalIgnoreCase) >= 0))));
                                 RadioDevices.Radio2.frequency = radiounit.frequency.ToString();
                                 RadioDevices.Radio2.modulation = radiounit.modulation;
 
@@ -130,7 +141,7 @@ namespace VAICOM
                                 State.radiocount = State.radiocount + 1;
                             }
 
-                            bool amcandidate = tomcat159 || viperuhf || harriercomm1 || strikecomm1 || fulcrum862 || viggenfr24 || (!harrier & radiounit.AM);
+                            bool amcandidate = f104arc552 || tomcat159 || viperuhf || harriercomm1 || strikecomm1 || fulcrum862 || viggenfr24 || (!f104tr3 && !harrier & radiounit.AM);
                             // VHF AM -> TX1 
                             if (!deviceallocated & !allocatedAM & amcandidate)
                             {
@@ -285,7 +296,14 @@ namespace VAICOM
                 RadioDevices.SEL.intercom = selectedRadio.intercom;
                 RadioDevices.SEL.AM = selectedRadio.AM;
                 RadioDevices.SEL.FM = selectedRadio.FM;
-                RadioDevices.SEL.on = selectedRadio.on;
+                RadioDevices.SEL.on = selectedRadio.on
+                    || (!string.IsNullOrWhiteSpace(State.currentstate.id)
+                        && State.currentstate.id.IndexOf("F-104", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        && selectedRadio.isavailable
+                        && (selectedRadio.deviceid.Equals(7)
+                            || (!string.IsNullOrWhiteSpace(selectedRadio.displayName)
+                                && (selectedRadio.displayName.IndexOf("TR-3", System.StringComparison.OrdinalIgnoreCase) >= 0
+                                    || selectedRadio.displayName.IndexOf("EMERGENCY UHF", System.StringComparison.OrdinalIgnoreCase) >= 0))));
                 RadioDevices.SEL.frequency = selectedRadio.frequency.ToString();
                 RadioDevices.SEL.modulation = selectedRadio.modulation;
                 if (selectedRadio.displayName.Length > 16)
@@ -361,6 +379,7 @@ namespace VAICOM
                     State.currentTXnode = singleTXNode;
                 }
             }
+
         }
     }
 }
