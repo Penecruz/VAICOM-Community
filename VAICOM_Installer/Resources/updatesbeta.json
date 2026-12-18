@@ -7,11 +7,11 @@
       "isbeta": false,
       "isdev": false,
       "productid": 1,
-      "releasedate": 20261212,
-      "version": 3205,
-      "versionstring": "3.2.0.5",
+      "releasedate": 20261219,
+      "version": 3207,
+      "versionstring": "3.2.0.7",
       "downloadurl": "https://raw.githubusercontent.com/Penecruz/VAICOM-Community/Development/VAICOM_Installer/Resources/VAICOMPRO.zip",
-      "releasenotes": "BETA 3.2.0.5 \n - HOTFIX F-14 Mini Wheel unchecked breaks IC. \n - HOTFIX F-14A variants not being detected.\n - Remove PTT Message and Align Beta to HOTFIX 2.\n - WIP C-130J-30 HF1/2 additions and CNIMU handling\n - Add F-104 Starfighter as supported module.\n - Fix F-104 radio ordering non SRS PTT mapping.\n - Add C-130J-30 seat handling for CNI MU selection. "
+      "releasenotes": "BETA 3.2.0.7 \n - VKB Doghouses now are top layer and not obscured by markup. \n - VKB Navigraph auth token refresh and saving fixes.\n - VKB Navigraph tiles caching refinements to speed up loading through background refresh.\n - F-4E AIRIO bridge redesign to handle new Jester 2.0 Wheel 'Engine'. "
     }
   ]
 }
