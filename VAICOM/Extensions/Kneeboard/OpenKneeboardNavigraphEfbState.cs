@@ -15,6 +15,8 @@ namespace VAICOM
             {
                 private static readonly byte[] AuthEntropy = Encoding.UTF8.GetBytes("VAICOM.OKB.NAVIGRAPH.EFB.AUTH.v1");
                 private const string MockPayloadPrefix = "MOCKJSON:";
+                internal const string SignInAgainMessage = "Unavailable - Please sign in again";
+                private static volatile bool reauthenticationRequired;
 
                 public static void SetEncryptedAuthBlob(string plainAuthPayload)
                 {
@@ -28,11 +30,19 @@ namespace VAICOM
                     byte[] raw = Encoding.UTF8.GetBytes(plain);
                     byte[] protectedBytes = ProtectedData.Protect(raw, AuthEntropy, DataProtectionScope.CurrentUser);
                     State.activeconfig.OpenKneeboard_EfbAuthBlob = Convert.ToBase64String(protectedBytes);
+                    reauthenticationRequired = false;
                 }
 
                 public static void ClearEncryptedAuthBlob()
                 {
                     State.activeconfig.OpenKneeboard_EfbAuthBlob = "";
+                    reauthenticationRequired = false;
+                }
+
+                internal static void RequireSignIn()
+                {
+                    State.activeconfig.OpenKneeboard_EfbAuthBlob = "";
+                    reauthenticationRequired = true;
                 }
 
                 public static void SetMockTokenForTesting(bool expired)
@@ -168,7 +178,8 @@ namespace VAICOM
                         model.AuthPresent = hasStoredAuth;
                         model.DevBypass = devBypass;
                         model.LiveSession = liveDcsSession;
-                        model.ShowTab = featureEnabled && (hasStoredAuth || hasAuthBlob);
+                        model.ReauthenticationRequired = reauthenticationRequired && !hasAuthBlob;
+                        model.ShowTab = featureEnabled && (hasStoredAuth || hasAuthBlob || model.ReauthenticationRequired);
                         model.TokenExpiresUtc = token.ExpiresUtc;
                         model.TokenObtainedUtc = token.ObtainedUtc;
                         model.TokenExpired = token.IsExpired;
@@ -181,6 +192,11 @@ namespace VAICOM
                             {
                                 model.State = "Signed out";
                                 model.Message = "Sign in to Navigraph in VAICOM to enable the EFB tab.";
+                            }
+                            else if (model.ReauthenticationRequired)
+                            {
+                                model.State = "Unavailable";
+                                model.Message = SignInAgainMessage;
                             }
                             else if (hasAuthBlob)
                             {
@@ -202,8 +218,10 @@ namespace VAICOM
                         {
                             if (token.IsExpired)
                             {
-                                model.State = "Signed out";
-                                model.Message = "Stored EFB token is expired. Reconnect Navigraph.";
+                                model.State = token.HasRefreshToken ? "Temporarily unavailable" : "Signed out";
+                                model.Message = token.HasRefreshToken
+                                    ? "Access token expired. Navigraph will retry refresh when data is requested."
+                                    : "Sign in to Navigraph in VAICOM to enable the EFB tab.";
                             }
                             else
                             {
@@ -310,6 +328,7 @@ namespace VAICOM
                     public DateTime? TokenExpiresUtc { get; set; }
                     public bool TokenExpired { get; set; }
                     public bool HasRefreshToken { get; set; }
+                    public bool ReauthenticationRequired { get; set; }
                     public bool IsMockToken { get; set; }
                     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 
@@ -331,6 +350,7 @@ namespace VAICOM
                             TokenExpiresUtc = TokenExpiresUtc,
                             TokenExpired = TokenExpired,
                             HasRefreshToken = HasRefreshToken,
+                            ReauthenticationRequired = ReauthenticationRequired,
                             IsMockToken = IsMockToken,
                             UpdatedUtc = UpdatedUtc,
                         };

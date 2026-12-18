@@ -808,6 +808,7 @@
             <h3>Moving Map Layers Drawer</h3>
             <ul>
                 <li><strong>Navigraph Chart Style</strong>: Cycle Navigraph chart layer VFR, IFR Low and IFR Hi.</li>
+                <li><strong>Navigraph tile cache</strong>: While a module is connected, previously viewed map tiles for the active theatre are refreshed in the background when they reach 18 hours old, prioritizing tiles near ownship. Downloads are limited to one at a time; the existing 24-hour cache validity remains in effect. Tiles cached before this feature are indexed as they are viewed again. Refresh pauses on disconnect or theatre change.</li>
                 <li><strong>D-Link assets</strong>: Show/hide friendly tactical assets while keeping ownship available.</li>
                 <li><strong>JTAC</strong>: Show/hide JTAC targets and related Moving Map support markup.</li>
                 <li><strong>Airports</strong>: Show/hide airfield symbols and labels.</li>
@@ -820,7 +821,7 @@
                 <li><strong>Naval SAM symbology</strong>: Naval SAM anchors use hostile diamond or unknown inverted-V styling. Naval labels include platform+system shorthand where available (e.g. <code>CG10</code>, <code>DDG11</code>, <code>CVPT</code>) and shift right of the symbol when needed for readability.</li>
                 <li><strong>SAM declutter and selection sync</strong>: SAM labels declutter at low zoom. Clicking an AWACS Tab SAM threat line selects the matching map ring; multiple selections allow filtering of the SAM rings on the Moving Map. Deselect to see all ringss on the EFB moving Map.</li>
                 <li><strong>Saved history tracks drawer</strong>: Use the dedicated left-rail history icon (history marker with clock) to open saved-track tools. Use <strong>Save active</strong> to snapshot the current active trail, <strong>Reset active</strong> to clear the live trail, then show/hide, rename, or delete saved snapshots. Visible saved tracks are drawn as lighter grayscale dots.</li>
-                <li><strong>Doghouses</strong>: Show/hide leg doghouse blocks (MH, DIST, ETE, ALT, MSA) generated from the active navlog route. DIST/ALT/MSA use the global NAVLOG unit mode. MSA values will take time to calculate and display approx 60 seconds after MORA is calculated.</li>
+                <li><strong>Doghouses</strong>: Show/hide leg doghouse blocks (MH, DIST, ETE, ALT, MSA) generated from the active navlog route. Doghouses draw above DTC overlays and mission drawings, which remain visible through their translucent backgrounds. DIST/ALT/MSA use the global NAVLOG unit mode. MSA values will take time to calculate and display approx 60 seconds after MORA is calculated.</li>
                 <li><strong>BRA/B-E altitude units</strong>: SA map BRA/B-E readouts use the global NAVLOG altitude mode and display explicit unit suffixes.</li>
                 <li><strong>User waypoints</strong>: Show/hide custom user waypoint symbols and labels. DEM tiles are prefetched from ownship position while SA Map is active; new user waypoints show ELEV metadata when the waypoint is inside a warmed DEM tile.</li>
                 <li><strong>DTC overlays</strong>: Show/hide DTC map overlays (threats, GEO lines, points, etc.).</li>
@@ -847,6 +848,7 @@
             <ul>
                 <li><strong>Local folder charts</strong>: Night mode darkens chart brightness/contrast without hue swapping, so blue water and brown/orange terrain remain correct.</li>
                 <li><strong>Navigraph charts</strong>: Dedicated provider-rendered night chart styling is expected when Navigraph chart mode is enabled.</li>
+                <li><strong>Navigraph sign-in</strong>: Refreshed credentials are encrypted and saved immediately for the next launch. Refresh and save results appear separately in the VAICOM log. If Navigraph explicitly rejects the refresh token, stored authentication is cleared and the EFB status shows <code>Unavailable - Please sign in again</code>; use Connect in VAICOM settings to sign in again. Temporary connection/server failures retain credentials. A save failure is reported rather than logged as a successful save.</li>
             </ul>
         </div>
     </section>

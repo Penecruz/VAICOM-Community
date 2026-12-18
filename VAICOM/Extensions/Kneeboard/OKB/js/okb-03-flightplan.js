@@ -1343,6 +1343,7 @@
         const bp = ((b || {}).properties || {});
         const ak = String(ap.kind || '').toLowerCase();
         const bk = String(bp.kind || '').toLowerCase();
+
         const aAirfield = ak === 'airfield' ? 1 : 0;
         const bAirfield = bk === 'airfield' ? 1 : 0;
         if (aAirfield !== bAirfield) return aAirfield - bAirfield;
@@ -1473,6 +1474,9 @@
         mapZoom = NaN;
       }
       const doghousePlacedAnchors = [];
+      const doghouseLayer = makeNode('g');
+      doghouseLayer.setAttribute('data-efb-doghouse-layer', '1');
+      doghouseLayer.style.pointerEvents = 'none';
 
       function createAssetSymbol(px, py, props) {
         const g = makeNode('g');
@@ -2317,7 +2321,7 @@
               selectedAssetInfo.props = props;
             }
           }
-          overlaySvg.appendChild(markerNode);
+          (kind === 'doghouse' ? doghouseLayer : overlaySvg).appendChild(markerNode);
 
           const label = String(props.label || '').trim();
           if (label) {
@@ -2471,6 +2475,8 @@
         });
         overlaySvg.appendChild(userWaypointLayer);
       }
+
+      overlaySvg.appendChild(doghouseLayer);
 
       setEfbSaUserWaypointDiag({
         lastRenderedCount: renderedUserWaypointCount,

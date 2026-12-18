@@ -91,6 +91,12 @@ namespace VAICOM
                                                 path = basepath + "\\" + thisfile.filename;
                                             }
 
+                                            if (IsWsoWheelMenusFile(thisfile))
+                                            {
+                                                UpdateWsoWheelMenusFile(path, thisfile.source, true);
+                                                continue;
+                                            }
+
                                             if (!thisfile.filename.ToLower().Equals("export.lua"))
                                             {
                                                 if (State.luahardreset && thisfile.hardreset)

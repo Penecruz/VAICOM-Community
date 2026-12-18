@@ -284,10 +284,13 @@ namespace VAICOM
                     {
                         lock (RefreshSync)
                         {
+                            string encryptedAuthBeforeRefresh = State.activeconfig.OpenKneeboard_EfbAuthBlob;
                             string authPayload;
                             if (!OpenKneeboardNavigraphEfbState.TryGetDecryptedAuthBlob(out authPayload) || string.IsNullOrWhiteSpace(authPayload))
                             {
                                 message = "No auth payload available.";
+                                if (!string.IsNullOrWhiteSpace(encryptedAuthBeforeRefresh))
+                                    Log.Write("Navigraph token refresh skipped: stored credentials could not be decrypted.", Static.Colors.Warning);
                                 return false;
                             }
 
@@ -302,6 +305,7 @@ namespace VAICOM
                             if (string.IsNullOrWhiteSpace(refreshToken))
                             {
                                 message = "Missing refresh token.";
+                                Log.Write("Navigraph token refresh skipped: " + message, Static.Colors.Warning);
                                 return false;
                             }
 
@@ -309,6 +313,7 @@ namespace VAICOM
                             if (string.IsNullOrWhiteSpace(config.ClientId) || string.IsNullOrWhiteSpace(config.TokenEndpoint))
                             {
                                 message = "Missing OAuth client id or token endpoint.";
+                                Log.Write("Navigraph token refresh skipped: " + message, Static.Colors.Warning);
                                 return false;
                             }
 
@@ -343,13 +348,25 @@ namespace VAICOM
                                 // }
                                 // catch { }
 
+                                Log.Write("Navigraph token refresh: requesting.", Static.Colors.Message);
                                 HttpResponseMessage response = client.PostAsync(config.TokenEndpoint, content).GetAwaiter().GetResult();
                                 string json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-                                // try { Log.Write("Navigraph refresh response: " + json, Static.Colors.Debug); } catch { }
 
                                 if (!response.IsSuccessStatusCode)
                                 {
-                                    message = "Refresh failed: " + json;
+                                    bool rejected = IsRefreshTokenRejected((int)response.StatusCode, json);
+                                    message = "Navigraph token refresh failed (HTTP " + (int)response.StatusCode + "); stored credentials retained.";
+                                    // Only explicit invalid_grant from the token endpoint warrants clearing auth.
+                                    if (rejected && State.activeconfig.OpenKneeboard_EfbAuthBlob == encryptedAuthBeforeRefresh)
+                                    {
+                                        Log.Write("Navigraph refresh token rejected (invalid_grant); clearing stored authentication.", Static.Colors.Warning);
+                                        OpenKneeboardNavigraphEfbState.RequireSignIn();
+                                        string clearedSaveMessage;
+                                        SaveAuthState("cleared credentials", out clearedSaveMessage);
+                                        message = OpenKneeboardNavigraphEfbState.SignInAgainMessage;
+                                        OpenKneeboardBridge.UpdateStatus(message, "warning");
+                                    }
+                                    Log.Write(message, Static.Colors.Warning);
                                     return false;
                                 }
 
@@ -359,6 +376,7 @@ namespace VAICOM
                                 if (string.IsNullOrWhiteSpace(newAccess))
                                 {
                                     message = "Refresh response missing access token.";
+                                    Log.Write("Navigraph token refresh failed: " + message, Static.Colors.Warning);
                                     return false;
                                 }
                                 if (string.IsNullOrWhiteSpace(newRefresh))
@@ -368,6 +386,7 @@ namespace VAICOM
                                 if (string.IsNullOrWhiteSpace(newRefresh))
                                 {
                                     message = "Refresh response missing refresh token.";
+                                    Log.Write("Navigraph token refresh failed: " + message, Static.Colors.Warning);
                                     return false;
                                 }
 
@@ -394,17 +413,55 @@ namespace VAICOM
                                     }
                                 }
 
+                                if (State.activeconfig.OpenKneeboard_EfbAuthBlob != encryptedAuthBeforeRefresh)
+                                {
+                                    message = "Navigraph credentials changed during refresh; refresh result discarded.";
+                                    Log.Write(message, Static.Colors.Warning);
+                                    return false;
+                                }
                                 OpenKneeboardNavigraphEfbState.SetEncryptedAuthBlob(updated.ToString(Newtonsoft.Json.Formatting.None));
-                                message = "Token refreshed.";
+                                Log.Write("Navigraph token refreshed.", Static.Colors.Message);
+                                message = "Token refreshed and encrypted credentials saved.";
+                                string saveMessage;
+                                if (!SaveAuthState("refreshed credentials", out saveMessage)) message = saveMessage;
                                 return true;
                             }
                         }
                     }
                     catch (Exception ex)
                     {
-                        message = "Refresh exception: " + ex.Message;
+                        message = "Navigraph token refresh failed (" + ex.GetType().Name + "); stored credentials retained.";
+                        Log.Write(message, Static.Colors.Warning);
                         return false;
                     }
+                }
+
+                internal static bool IsRefreshTokenRejected(int statusCode, string responseBody)
+                {
+                    if (statusCode != 400 && statusCode != 401) return false;
+                    try
+                    {
+                        return string.Equals((string)JObject.Parse(responseBody)["error"], "invalid_grant", StringComparison.Ordinal);
+                    }
+                    catch (Newtonsoft.Json.JsonException)
+                    {
+                        return false;
+                    }
+                }
+
+                private static bool SaveAuthState(string action, out string message)
+                {
+                    string error;
+                    if (!Settings.ConfigFile.TryWriteConfigToFile(true, out error))
+                    {
+                        message = "Navigraph " + action + " could not be saved; changes are only in memory. " + error;
+                        Log.Write(message, Static.Colors.Warning);
+                        OpenKneeboardBridge.UpdateStatus("Navigraph credentials could not be saved. Check the VAICOM log.", "warning");
+                        return false;
+                    }
+                    message = "Navigraph " + action + " saved (encrypted auth storage).";
+                    Log.Write(message, Static.Colors.Message);
+                    return true;
                 }
 
                 private static bool IsAccessTokenFresh(JObject token)

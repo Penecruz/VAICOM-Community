@@ -89,6 +89,87 @@ namespace VAICOM
                     }
                 }
 
+                private const string WsoWheelBlockStart = "// VAICOM_WSO_WHEEL_START";
+                private const string WsoWheelBlockEnd = "// VAICOM_WSO_WHEEL_END";
+
+                private static bool IsWsoWheelMenusFile(Server.LuaFile thisfile)
+                {
+                    return thisfile.filename.Equals("menus.js", StringComparison.OrdinalIgnoreCase)
+                        && thisfile.installfolder.Equals("Mods\\aircraft\\F-4E\\UI\\JesterWheel\\js", StringComparison.OrdinalIgnoreCase);
+                }
+
+                private static string BuildWsoWheelMenusContent(string existingContent, string source, bool restore)
+                {
+                    int start = existingContent.IndexOf(WsoWheelBlockStart, StringComparison.Ordinal);
+                    int end = existingContent.IndexOf(WsoWheelBlockEnd, StringComparison.Ordinal);
+                    if (start >= 0 || end >= 0)
+                    {
+                        if (start < 0 || end < start
+                            || existingContent.IndexOf(WsoWheelBlockStart, start + WsoWheelBlockStart.Length, StringComparison.Ordinal) >= 0
+                            || existingContent.IndexOf(WsoWheelBlockEnd, end + WsoWheelBlockEnd.Length, StringComparison.Ordinal) >= 0)
+                        {
+                            throw new InvalidDataException("Invalid VAICOM wheel bridge markers. Repair the F-4E module before reinstalling the bridge.");
+                        }
+
+                        // The separator belongs to our block; retain the module's original ending exactly.
+                        if (start > 0 && existingContent[start - 1] == '\n')
+                        {
+                            start--;
+                            if (start > 0 && existingContent[start - 1] == '\r')
+                            {
+                                start--;
+                            }
+                        }
+                        existingContent = existingContent.Remove(start, end + WsoWheelBlockEnd.Length - start);
+                    }
+
+                    if (restore)
+                    {
+                        return existingContent;
+                    }
+
+                    string payload = source.TrimEnd('\r', '\n');
+                    if (!payload.StartsWith(WsoWheelBlockStart, StringComparison.Ordinal)
+                        || !payload.EndsWith(WsoWheelBlockEnd, StringComparison.Ordinal))
+                    {
+                        throw new InvalidDataException("VAICOM wheel bridge resource is missing its managed block markers.");
+                    }
+
+                    string newline = existingContent.Contains("\r\n") ? "\r\n" : "\n";
+                    return existingContent + newline + NormalizeLineEndings(payload).Replace("\n", newline);
+                }
+
+                private static void UpdateWsoWheelMenusFile(string path, string source, bool restore)
+                {
+                    try
+                    {
+                        if (!File.Exists(path))
+                        {
+                            if (!restore && Directory.Exists(Path.GetDirectoryName(path)))
+                            {
+                                Log.Write("F-4E wheel bridge not installed: menus.js is missing. Update or repair the F-4E module.", Colors.Warning);
+                            }
+                            return;
+                        }
+
+                        string existing = File.ReadAllText(path);
+                        string updated = BuildWsoWheelMenusContent(existing, source, restore);
+                        if (!string.Equals(existing, updated, StringComparison.Ordinal))
+                        {
+                            File.WriteAllText(path, updated);
+                            Log.Write(restore ? "Removed F-4E wheel bridge from menus.js." : "Installed F-4E wheel bridge in menus.js.", Colors.Text);
+                        }
+                    }
+                    catch (IOException ex)
+                    {
+                        Log.Write("Could not update F-4E wheel bridge: " + ex.Message, Colors.Warning);
+                    }
+                    catch (UnauthorizedAccessException ex)
+                    {
+                        Log.Write("Could not update F-4E wheel bridge: " + ex.Message, Colors.Warning);
+                    }
+                }
+
                 private const string VaicomManagedBlockStart = "-- VAICOM_MANAGED_BLOCK_START:RadioCommandDialogsPanel";
                 private const string VaicomManagedBlockEnd = "-- VAICOM_MANAGED_BLOCK_END:RadioCommandDialogsPanel";
 
@@ -495,6 +576,13 @@ namespace VAICOM
                                         if (string.IsNullOrEmpty(basepath) || basepath.Length <= 3)
                                         {
                                             Log.Write($"Invalid basepath: {basepath}. Skipping directory creation.", Colors.Warning);
+                                            continue;
+                                        }
+
+                                        if (IsWsoWheelMenusFile(thisfile))
+                                        {
+                                            UpdateWsoWheelMenusFile(Path.Combine(basepath, thisfile.filename),
+                                                uselegacy ? thisfile.source_legacy : thisfile.source, restore);
                                             continue;
                                         }
 

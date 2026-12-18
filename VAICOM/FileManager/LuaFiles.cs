@@ -279,21 +279,21 @@ namespace VAICOM
                   kneeboard = false,
                 } },
 
-                // ---- F-4E WSO interface.js
+                // ---- F-4E WSO bridge (loaded after the shared wheel engine)
                  {"2.9 WSO Wheel Interface.js",new Server.LuaFile
                 { fileid = "2D8D5F9E-7721-4FCD-ADCB-C04F1294F986",
-                  filename = "interface.js",
+                  filename = "menus.js",
                   installfolder = "Mods\\aircraft\\F-4E\\UI\\JesterWheel\\js",
                   installfolder_legacy = "Mods\\aircraft\\F-4E\\UI\\JesterWheel\\js",
                   append = true,
                   root = true,
-                  hardreset = true,
-                  orig = Properties.Resources.Orig_F4E_Jester_Interface,
-                  orig_legacy = Properties.Resources.Orig_F4E_Jester_Interface,
+                  hardreset = false,
+                  orig = "",
+                  orig_legacy = "",
                   source = Properties.Resources.Append_F4E_Jester_Interface,
                   source_legacy = Properties.Resources.Append_F4E_Jester_Interface,
                   stringreplace = false,
-                  stringorig    = Properties.Resources.Orig_F4E_Jester_Interface,
+                  stringorig    = "",
                   stringsource  = Properties.Resources.Append_F4E_Jester_Interface,
                   version ="2.9",
                   canremove = true,

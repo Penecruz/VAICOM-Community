@@ -6549,6 +6549,12 @@
         }
       }
 
+      if (selectedTab === 'EFB' && displayData && displayData.Efb
+          && displayData.Efb.FeatureEnabled && displayData.Efb.ReauthenticationRequired) {
+        statusText = 'Unavailable - Please sign in again';
+        statusLevel = 'warning';
+      }
+
       if (fakeMissionEnabled) {
         statusText = 'SIM TEST MODE ACTIVE';
         statusLevel = 'warning';

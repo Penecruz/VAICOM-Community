@@ -358,36 +358,53 @@ namespace VAICOM
 
             }
 
+            private static readonly object ConfigWriteSync = new object();
+
             // restores / writes config file
             public static void WriteConfigToFile(bool overwrite)
             {
-                string filename;
-                if (State.databaseencrypted)
-                { filename = Aliases.scrambleddbfilenames["config"]; }
-                else
-                { filename = "config" + ".json"; }
-
-                Settings.Config WriteObject = new Settings.Config();
-                try
+                string error;
+                if (!TryWriteConfigToFile(overwrite, out error))
                 {
-                    string path = State.VA_APPS + "\\" + AppData.RootFolder + "\\" + AppData.SubFolders["config"] + "\\" + filename;
-                    WriteObject = State.activeconfig;
-                    string jsonstring;
-                    if (State.databaseencrypted)
-                    {
-                        jsonstring = Helpers.Crypto.Encrypt(JsonConvert.SerializeObject(WriteObject, Formatting.Indented));
-                    }
-                    else
-                    {
-                        jsonstring = JsonConvert.SerializeObject(WriteObject, Formatting.Indented);
-                    }
-                    if (overwrite || !File.Exists(path))
-                    {
-                        File.WriteAllText(path, jsonstring);
-                    }
+                    Log.Write("Configuration save failed: " + error, Colors.Warning);
                 }
-                catch
+            }
+
+            public static bool TryWriteConfigToFile(bool overwrite, out string error)
+            {
+                lock (ConfigWriteSync)
                 {
+                    error = "";
+                    string temporaryPath = null;
+                    try
+                    {
+                        string filename = State.databaseencrypted ? Aliases.scrambleddbfilenames["config"] : "config.json";
+                        string path = State.VA_APPS + "\\" + AppData.RootFolder + "\\" + AppData.SubFolders["config"] + "\\" + filename;
+                        if (!overwrite && File.Exists(path)) return true;
+                        if (State.activeconfig == null) throw new InvalidOperationException("No active configuration.");
+
+                        string json = JsonConvert.SerializeObject(State.activeconfig, Formatting.Indented);
+                        if (State.databaseencrypted) json = Helpers.Crypto.Encrypt(json);
+                        temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                        File.WriteAllText(temporaryPath, json);
+                        if (File.Exists(path)) File.Replace(temporaryPath, path, null);
+                        else File.Move(temporaryPath, path);
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex.Message;
+                        return false;
+                    }
+                    finally
+                    {
+                        if (temporaryPath != null && File.Exists(temporaryPath))
+                        {
+                            try { File.Delete(temporaryPath); }
+                            catch (IOException ex) { Log.Write("Configuration temporary file cleanup failed: " + ex.Message, Colors.Warning); }
+                            catch (UnauthorizedAccessException ex) { Log.Write("Configuration temporary file cleanup failed: " + ex.Message, Colors.Warning); }
+                        }
+                    }
                 }
             }
 

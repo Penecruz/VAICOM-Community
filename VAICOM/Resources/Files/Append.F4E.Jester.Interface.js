@@ -1,5 +1,5 @@
-// VAICOM server-side script
-// Jester 2.0 interface.js
+// VAICOM_WSO_WHEEL_START
+// Loaded at the end of menus.js, after the shared engine and aircraft menu definitions.
 
 // WebSocket connection to VAICOM
 let socket;
@@ -177,24 +177,23 @@ function hb_send_proxy(category, action, value = "") {
 			onSuccess: function (response) {
 			},
 			onFailure: function (error_code, error_message) {
+				sendSocketMessage(`WSO Jester 2.0: Proxy Error ${error_code}: ${error_message}`);
 			}
 		});
-        
 
 		setTimeout(function () {
 			sendActionCacheSnapshot("command");
 		}, 50);
 	} else {
-		console.log(category + ":" + action + ":" + value);
+		sendSocketMessage(`WSO Jester 2.0: Proxy Error edQuery unavailable for ${category}|${action}|${value}`);
 	}
 }
 
 const vaicomOriginalUpdateMenus = window.updateMenus;
-window.updateMenus = function updateMenusWithActionCache() {
-	if (typeof vaicomOriginalUpdateMenus === "function") {
-		vaicomOriginalUpdateMenus();
-	}
+window.updateMenus = function updateMenusWithActionCache(...args) {
+	const result = vaicomOriginalUpdateMenus.apply(this, args);
 	sendActionCacheSnapshot("updateMenus");
+	return result;
 };
 
 // Connect to VAICOM during initialisation
@@ -202,3 +201,4 @@ openSocketConnection();
 
 // Check every 3 seconds if the socket is open
 setInterval(checkSocketStatus, 3000);
+// VAICOM_WSO_WHEEL_END

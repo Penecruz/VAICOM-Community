@@ -29,7 +29,7 @@ namespace VAICOM
                 private static readonly object IcaoOverridesSync = new object();
                 private static readonly object TokenRefreshSync = new object();
                 private static readonly object TileRequestModeSync = new object();
-                private static readonly ConcurrentDictionary<string, object> TileFetchLocks = new ConcurrentDictionary<string, object>(StringComparer.Ordinal);
+                private static readonly object[] TileFetchLocks = Enumerable.Range(0, 128).Select(_ => new object()).ToArray();
                 private static DateTime LastPreflightRefreshUtc = DateTime.MinValue;
                 private static DateTime LastForcedTileCookieRefreshUtc = DateTime.MinValue;
                 private static bool? PreferTileBearerAuth = null;
@@ -1336,8 +1336,28 @@ namespace VAICOM
 
                 public static byte[] GetEnrouteVfrTileBytes(int z, int x, int y, bool nightMode, string layer)
                 {
+                    var context = OpenKneeboardNavigraphTileRefresh.GetCurrentContext();
+                    byte[] bytes = GetEnrouteTileBytes(z, x, y, nightMode, layer, TimeSpan.FromHours(24), CancellationToken.None);
+                    var current = OpenKneeboardNavigraphTileRefresh.GetCurrentContext();
+                    if (bytes != null && bytes.Length > 0 && context != null && current != null
+                        && context.SessionId == current.SessionId)
+                    {
+                        OpenKneeboardNavigraphTileRefresh.RecordTile(context.Theatre, z, x, y, nightMode, NormalizeNavigraphEnrouteLayer(layer));
+                    }
+                    return bytes;
+                }
+
+                internal static bool RefreshEnrouteTile(int z, int x, int y, bool nightMode, string layer, CancellationToken cancellationToken)
+                {
+                    byte[] bytes = GetEnrouteTileBytes(z, x, y, nightMode, layer, TimeSpan.FromHours(18), cancellationToken);
+                    return bytes != null && bytes.Length > 0;
+                }
+
+                private static byte[] GetEnrouteTileBytes(int z, int x, int y, bool nightMode, string layer, TimeSpan maxAge, CancellationToken cancellationToken)
+                {
                     try
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         if (z < 0 || z > 18 || x < 0 || y < 0)
                         {
                             return null;
@@ -1350,24 +1370,17 @@ namespace VAICOM
                         string layerBase = NormalizeNavigraphEnrouteLayer(layer);
                         string layerId = layerBase + (nightMode ? ".night" : ".day");
                         string cacheKeyBase = "nav_enroute_v2_" + layerId + "_" + z + "_" + x + "_" + y;
-                        byte[] cached = TryReadTileCache(cacheKeyBase + "_2x");
-                        if (cached == null)
-                        {
-                            cached = TryReadTileCache(cacheKeyBase + "_1x");
-                        }
+                        byte[] cached = TryReadEnrouteTileCache(cacheKeyBase, maxAge);
                         if (cached != null)
                         {
                             return cached;
                         }
 
-                        object tileLock = TileFetchLocks.GetOrAdd(cacheKeyBase, _ => new object());
+                        object tileLock = TileFetchLocks[(cacheKeyBase.GetHashCode() & int.MaxValue) % TileFetchLocks.Length];
                         lock (tileLock)
                         {
-                            cached = TryReadTileCache(cacheKeyBase + "_2x");
-                            if (cached == null)
-                            {
-                                cached = TryReadTileCache(cacheKeyBase + "_1x");
-                            }
+                            cancellationToken.ThrowIfCancellationRequested();
+                            cached = TryReadEnrouteTileCache(cacheKeyBase, maxAge);
                             if (cached != null)
                             {
                                 return cached;
@@ -1478,6 +1491,7 @@ namespace VAICOM
 
                                 foreach (var includeBearer in authModes)
                                 {
+                                    cancellationToken.ThrowIfCancellationRequested();
                                     using (var handler = new HttpClientHandler { UseCookies = true, CookieContainer = cookieJar })
                                     using (var client = new HttpClient(handler))
                                     {
@@ -1489,7 +1503,7 @@ namespace VAICOM
                                         client.DefaultRequestHeaders.Referrer = new Uri("https://charts.navigraph.com/");
                                         client.DefaultRequestHeaders.TryAddWithoutValidation("Origin", "https://charts.navigraph.com");
 
-                                            var resp = client.GetAsync(url).GetAwaiter().GetResult();
+                                            var resp = client.GetAsync(url, cancellationToken).GetAwaiter().GetResult();
                                             if (!resp.IsSuccessStatusCode)
                                             {
                                                 try
@@ -1534,6 +1548,7 @@ namespace VAICOM
                                                 continue;
                                             }
 
+                                            cancellationToken.ThrowIfCancellationRequested();
                                             string cacheKey = cacheKeyBase + (string.IsNullOrWhiteSpace(currentScale) ? "_1x" : "_2x");
                                             TryWriteTileCache(cacheKey, bytes);
                                             return bytes;
@@ -1544,23 +1559,14 @@ namespace VAICOM
                             return null;
                         }
                     }
-                    catch
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                     {
-                        return null;
+                        throw;
                     }
-                    finally
+                    catch (Exception ex)
                     {
-                        try
-                        {
-                            string layerBase = NormalizeNavigraphEnrouteLayer(layer);
-                            string layerId = layerBase + (nightMode ? ".night" : ".day");
-                            string cacheKeyBase = "nav_enroute_v2_" + layerId + "_" + z + "_" + x + "_" + y;
-                            object removed;
-                            TileFetchLocks.TryRemove(cacheKeyBase, out removed);
-                        }
-                        catch
-                        {
-                        }
+                        Log.Write("Navigraph enroute tile request error: " + ex.Message, VAICOM.Static.Colors.Warning);
+                        return null;
                     }
                 }
 
@@ -1601,7 +1607,36 @@ namespace VAICOM
                     return added;
                 }
 
+                private static byte[] TryReadEnrouteTileCache(string cacheKeyBase, TimeSpan maxAge)
+                {
+                    return TryReadTileCache(cacheKeyBase + "_2x", maxAge)
+                        ?? TryReadTileCache(cacheKeyBase + "_1x", maxAge);
+                }
+
+                internal static bool EnrouteTileNeedsRefresh(int z, int x, int y, bool nightMode, string layer)
+                {
+                    string folder = GetCacheFolder();
+                    if (string.IsNullOrWhiteSpace(folder)) return false;
+                    string key = "nav_enroute_v2_" + NormalizeNavigraphEnrouteLayer(layer) + (nightMode ? ".night" : ".day") + "_" + z + "_" + x + "_" + y;
+                    bool found = false;
+                    foreach (string scale in new[] { "_2x", "_1x" })
+                    {
+                        string name = HashKey(key + scale);
+                        if (string.IsNullOrWhiteSpace(name)) continue;
+                        string path = Path.Combine(folder, name + ".bin");
+                        if (!File.Exists(path)) continue;
+                        found = true;
+                        if (DateTime.UtcNow - File.GetLastWriteTimeUtc(path) <= TimeSpan.FromHours(18)) return false;
+                    }
+                    return found;
+                }
+
                 private static byte[] TryReadTileCache(string cacheKey)
+                {
+                    return TryReadTileCache(cacheKey, TimeSpan.FromHours(24));
+                }
+
+                private static byte[] TryReadTileCache(string cacheKey, TimeSpan maxAge)
                 {
                     try
                     {
@@ -1612,14 +1647,19 @@ namespace VAICOM
                         var path = Path.Combine(folder, name + ".bin");
                         if (!File.Exists(path)) return null;
                         var info = new FileInfo(path);
-                        if ((DateTime.UtcNow - info.LastWriteTimeUtc).TotalHours > 24) return null;
+                        if (DateTime.UtcNow - info.LastWriteTimeUtc > maxAge) return null;
                         return File.ReadAllBytes(path);
                     }
-                    catch { return null; }
+                    catch (Exception ex)
+                    {
+                        Log.Write("Navigraph cache read failed: " + ex.Message, VAICOM.Static.Colors.Warning);
+                        return null;
+                    }
                 }
 
                 private static void TryWriteTileCache(string cacheKey, byte[] bytes)
                 {
+                    string tempPath = null;
                     try
                     {
                         if (bytes == null || bytes.Length == 0) return;
@@ -1628,9 +1668,24 @@ namespace VAICOM
                         var name = HashKey(cacheKey);
                         if (string.IsNullOrWhiteSpace(name)) return;
                         var path = Path.Combine(folder, name + ".bin");
-                        File.WriteAllBytes(path, bytes);
+                        tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                        File.WriteAllBytes(tempPath, bytes);
+                        if (File.Exists(path)) File.Replace(tempPath, path, null);
+                        else File.Move(tempPath, path);
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        Log.Write("Navigraph cache write failed: " + ex.Message, VAICOM.Static.Colors.Warning);
+                    }
+                    finally
+                    {
+                        if (tempPath != null && File.Exists(tempPath))
+                        {
+                            try { File.Delete(tempPath); }
+                            catch (IOException ex) { Log.Write("Navigraph cache temporary file cleanup failed: " + ex.Message, VAICOM.Static.Colors.Warning); }
+                            catch (UnauthorizedAccessException ex) { Log.Write("Navigraph cache temporary file cleanup failed: " + ex.Message, VAICOM.Static.Colors.Warning); }
+                        }
+                    }
                 }
             }
         }

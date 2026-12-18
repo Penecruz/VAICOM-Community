@@ -816,6 +816,30 @@ namespace VAICOM
                         && HasModuleIdentity(runtimeData.CurrentStateModuleId);
                 }
 
+                internal static OpenKneeboardNavigraphTileRefresh.Context GetNavigraphTileRefreshContext()
+                {
+                    if (!isRunning || State.activeconfig == null || !State.activeconfig.OpenKneeboard_EfbEnabled
+                        || string.IsNullOrWhiteSpace(State.activeconfig.OpenKneeboard_EfbAuthBlob)) return null;
+
+                    OpenKneeboardBridgeRuntimeDataSnapshot data = GetRuntimeDataSnapshot();
+                    if (!IsModuleConnectedBroad(data) || !data.HasCurrentState || string.IsNullOrWhiteSpace(data.CurrentStateTheatre)) return null;
+                    var result = new OpenKneeboardNavigraphTileRefresh.Context { Theatre = data.CurrentStateTheatre.Trim() };
+                    FastOwnshipState fastPosition;
+                    bool hasFastPosition = TryGetFastOwnship(out fastPosition);
+                    VAICOM.Helpers.GeoCoordinate position;
+                    if ((hasFastPosition || data.HasCurrentStateBpos) && VAICOM.Helpers.MapCoordinateConverter.TryConvertDcsXYToLatLon(
+                        result.Theatre, hasFastPosition ? fastPosition.X : data.CurrentStatePosX,
+                        hasFastPosition ? fastPosition.Y : data.CurrentStatePosZ, out position)
+                        && !double.IsNaN(position.Latitude) && !double.IsNaN(position.Longitude)
+                        && !double.IsInfinity(position.Latitude) && !double.IsInfinity(position.Longitude)
+                        && Math.Abs(position.Latitude) <= 90 && Math.Abs(position.Longitude) <= 180)
+                    {
+                        result.Latitude = position.Latitude;
+                        result.Longitude = position.Longitude;
+                    }
+                    return result;
+                }
+
                 private static double GetMissionTimeSeconds(OpenKneeboardBridgeRuntimeDataSnapshot runtimeData)
                 {
                     if (runtimeData == null)
@@ -3409,6 +3433,7 @@ namespace VAICOM
                         isRunning = true;
                         listenerThread = new Thread(ListenLoop) { IsBackground = true, Name = "OpenKneeboardWebHost" };
                         listenerThread.Start();
+                        OpenKneeboardNavigraphTileRefresh.Start(GetNavigraphTileRefreshContext);
 
                         try
                         {
@@ -3444,6 +3469,7 @@ namespace VAICOM
                     try
                     {
                         isRunning = false;
+                        OpenKneeboardNavigraphTileRefresh.Stop();
                         listener?.Stop();
                         listener?.Close();
                         listener = null;

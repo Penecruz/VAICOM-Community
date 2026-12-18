@@ -1613,6 +1613,15 @@ namespace VAICOM
                             string action = commandDetails.action;
                             string value = commandDetails.value;
 
+                            var client = type == WSOCommandMappings.InterfaceType.Dialog
+                                ? State.WsoDialogClient : State.WsoWheelClient;
+                            if (client == null || client.State != System.Net.WebSockets.WebSocketState.Open)
+                            {
+                                Log.Write($"Cannot send command '{commandId}': Jester {type} bridge is not connected.", Colors.Warning);
+                                UI.Playsound.Recipientna();
+                                return;
+                            }
+
                             if (type == WSOCommandMappings.InterfaceType.Dialog)
                             {
                                 if (commandId.Equals("wMsgWSO_Fuel_RefuelAtAirfield") &&
