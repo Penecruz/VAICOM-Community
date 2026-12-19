@@ -158,6 +158,7 @@ namespace VAICOM
                 {"FA-18E",      new DCSmodule() { Id ="FA-18E",Name = "FA-18E",  Alias = "Super Hornet", IsFC = false, ApxWpn = false, ApxDir = false,  IsHelo = false, Flightmenu = DcsClient.iCommandsequences.showflight1 ,Singlehotkey = false,  Havedial = false, Theme = "Fallon",    SpeechAlias = "Super Hornet"  } },// SH Mod Start
                 {"FA-18F",      new DCSmodule() { Id ="FA-18F",Name = "FA-18F",  Alias = "Super Hornet", IsFC = false, ApxWpn = false, ApxDir = false,  IsHelo = false, Flightmenu = DcsClient.iCommandsequences.showflight1 ,Singlehotkey = false,  Havedial = false, Theme = "Fallon",    SpeechAlias = "Super Hornet"  } },//
                 {"EA-18G",      new DCSmodule() { Id ="EA-18G",Name = "EA-18G",  Alias = "Growler", IsFC = false, ApxWpn = false, ApxDir = false,  IsHelo = false, Flightmenu = DcsClient.iCommandsequences.showflight1 ,Singlehotkey = false,  Havedial = false, Theme = "Afghan",    SpeechAlias = "Growler"  } },// SH Mod End
+                {"F-8E-Crusader", new DCSmodule() { Id ="F-8E-Crusader", Name = "F-8E", Alias = "Crusader", IsFC = false, ApxWpn = true, ApxDir = false, IsHelo = false, Flightmenu = DcsClient.iCommandsequences.showflight1, Singlehotkey = true, UseSingleRadioSelection = true, Havedial = false, Theme = "Navy", SpeechAlias = "Crusader" } },
             };
         }
     }

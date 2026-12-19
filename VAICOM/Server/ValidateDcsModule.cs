@@ -344,6 +344,12 @@ namespace VAICOM
                     State.currentmodule = DCSmodules.LookupTable["C-130J"];
                     return true;
                 }
+                // F-8E Crusader
+                if (State.currentstate.id.ToLower().Contains("f-8e") || State.currentstate.id.ToLower().Contains("crusader"))
+                {
+                    State.currentmodule = DCSmodules.LookupTable["F-8E-Crusader"];
+                    return true;
+                }
                 return false;
             }
 
