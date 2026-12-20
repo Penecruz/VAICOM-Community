@@ -230,7 +230,13 @@ namespace VAICOM
                     {
 
                         bool radarstate = (tables.menustate[tables.menucats.RDR_BVR].Equals(tables.menustates.Radar_Active));
-                        bool shift = !radarstate && !State.currentkey["command"].Equals("wMsgJ_RDR_GO_SILENT") && !State.currentkey["command"].Equals("wMsgJ_RDR_GO_ACTIVE");
+                        // Tested A/B paths include the BVR layer; the legacy shift would select option zero.
+                        bool testedAbRadarPath = !string.Equals(State.currentstate.id, "F-14BU", StringComparison.OrdinalIgnoreCase)
+                            && (State.currentkey["command"].Equals("wMsgJ_RDR_AUTO")
+                                || State.currentkey["command"].Equals("wMsgJ_RDR_ASP_BEAM")
+                                || State.currentkey["command"].Equals("wMsgJ_RDR_ASP_NOSE")
+                                || State.currentkey["command"].Equals("wMsgJ_RDR_ASP_TAIL"));
+                        bool shift = !radarstate && !testedAbRadarPath && !State.currentkey["command"].Equals("wMsgJ_RDR_GO_SILENT") && !State.currentkey["command"].Equals("wMsgJ_RDR_GO_ACTIVE");
 
                         if (shift)
                         {
@@ -597,8 +603,9 @@ namespace VAICOM
 
                 }
 
-                // reject single / pairs
-                if ((State.currentstate.riostate.sngl && State.currentkey["command"].Equals("wMsgJ_WPN_AG_SET_SNGL")) || (!State.currentstate.riostate.sngl && State.currentkey["command"].Equals("wMsgJ_WPN_AG_SET_PAIRS")))
+                // A/B release commands intentionally toggle; retain the existing B(U) state check.
+                if (string.Equals(State.currentstate.id, "F-14BU", StringComparison.OrdinalIgnoreCase)
+                    && ((State.currentstate.riostate.sngl && State.currentkey["command"].Equals("wMsgJ_WPN_AG_SET_SNGL")) || (!State.currentstate.riostate.sngl && State.currentkey["command"].Equals("wMsgJ_WPN_AG_SET_PAIRS"))))
                 {
                     State.currentmessage.dspmsg = "AIRIO : Already done!\n";
                     State.currentmessage.msgdur = 2;
@@ -793,30 +800,30 @@ namespace VAICOM
 
                         Log.Write("AIRIO module detect | cmd=" + cmd + " | state.id=" + stateIdForLog + " | riomod=" + rioModForLog + " | isF14BU=" + isF14BU, Colors.Text);
 
-                        if (isF14BU)
+                        string overrideKey = (isF14BU ? "F-14BU:" : "F-14AB:") + cmd;
+                        if (Extensions.RIO.DeviceActionsLibrary.Sequences.AuxCommands.ContainsKey(overrideKey))
                         {
-                            string overrideKey = "F-14BU:" + cmd;
-                            if (Extensions.RIO.DeviceActionsLibrary.Sequences.AuxCommands.ContainsKey(overrideKey))
-                            {
-                                commandTable = Extensions.RIO.DeviceActionsLibrary.Sequences.AuxCommands;
-                                cmd = overrideKey;
+                            commandTable = Extensions.RIO.DeviceActionsLibrary.Sequences.AuxCommands;
+                            cmd = overrideKey;
 
-                                if (commandTable[cmd].Count == 0)
+                            if (commandTable[cmd].Count == 0)
+                            {
+                                State.currentmessage.dspmsg = isF14BU
+                                    ? "AIRIO : Command N/A to F-14B(U)\n"
+                                    : "AIRIO : Command N/A to F-14A/B\n";
+                                State.currentmessage.msgdur = 3;
+                                State.currentmessage.extsequence = new List<Extensions.RIO.DeviceAction>();
+                                State.currentmessage.extsequence.Add(new Extensions.RIO.DeviceAction()
                                 {
-                                    State.currentmessage.dspmsg = "AIRIO : Command N/A to F-14B(U)\n";
-                                    State.currentmessage.msgdur = 3;
-                                    State.currentmessage.extsequence = new List<Extensions.RIO.DeviceAction>();
-                                    State.currentmessage.extsequence.Add(new Extensions.RIO.DeviceAction()
-                                    {
-                                        device = 62,
-                                        command = 3725,
-                                        value = 1
-                                    });
-                                    return;
-                                }
+                                    device = 62,
+                                    command = 3725,
+                                    value = 1
+                                });
+                                Log.Write("AIRIO module command rejected | cmd=" + cmd, Colors.Warning);
+                                return;
                             }
                         }
-                        else
+                        else if (!isF14BU)
                         {
                             string buOnlyKey = "F-14BU:" + cmd;
                             bool hasBUOverride = Extensions.RIO.DeviceActionsLibrary.Sequences.AuxCommands.ContainsKey(buOnlyKey);

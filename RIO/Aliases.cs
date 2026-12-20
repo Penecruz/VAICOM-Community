@@ -50,7 +50,6 @@ namespace VAICOM.Extensions.RIO
 
             // radar
 
-            {"Go BVR",                      "wMsgJ_RDR_BVR"                     },// disabled
             {"Go Active",                   "wMsgJ_RDR_GO_ACTIVE"               },
             {"Go Standby",                  "wMsgJ_RDR_GO_SILENT"               },
             {"Radar Spot",                  "wMsgJ_RDR_SPOT"                    }, //na
@@ -229,7 +228,6 @@ namespace VAICOM.Extensions.RIO
             {"Set Ripple Time 990",         "wMsgJ_WPN_AG_RIP_TIME_990"         },
 
             {"Set Ripple Distance",         "wMsgJ_WPN_AG_RIP_DIST"             }, // not endpoint
-            {"Set Ripple Distance Step",    "wMsgJ_WPN_AG_RIP_DIST_STEP"        }, // not used
             {"Set Ripple Distance 5",       "wMsgJ_WPN_AG_RIP_DIST_5"           },
             {"Set Ripple Distance 10",      "wMsgJ_WPN_AG_RIP_DIST_10"          },
             {"Set Ripple Distance 25",      "wMsgJ_WPN_AG_RIP_DIST_25"          },

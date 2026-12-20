@@ -97,8 +97,6 @@ namespace VAICOM.Extensions.RIO
             {"wMsgJ_RDR_STT_TWS_TGT_7",             "STT Lock Target #7"            },
             {"wMsgJ_RDR_STT_TWS_TGT_8",             "STT Lock Target #8"            },
 
-            {"wMsgJ_RDR_BVR",                       "Go BVR"                            }, // not endpoint, disable
-
             {"wMsgJ_RDR_GO_ACTIVE",                 "Switch Radar Transmit"             },
             {"wMsgJ_RDR_GO_SILENT",                 "Switch Radar Standby"              },
 
@@ -224,7 +222,6 @@ namespace VAICOM.Extensions.RIO
             {"wMsgJ_WPN_AG_RIP_TIME_990",       "Set Ripple Time 990"           },
 
             {"wMsgJ_WPN_AG_RIP_DIST",           "Set Ripple Distance"           },
-            {"wMsgJ_WPN_AG_RIP_DIST_STEP",      "Set Ripple Distance Step"      }, //na
             {"wMsgJ_WPN_AG_RIP_DIST_5",         "Set Ripple Distance 5"         },
             {"wMsgJ_WPN_AG_RIP_DIST_10",        "Set Ripple Distance 10"        },
             {"wMsgJ_WPN_AG_RIP_DIST_25",        "Set Ripple Distance 25"        },

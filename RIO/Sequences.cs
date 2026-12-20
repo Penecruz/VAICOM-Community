@@ -81,7 +81,7 @@ namespace VAICOM.Extensions.RIO
                 public static List<DeviceAction> Seq_J_RDR_STT_CHOOSE_SPECIFIC_TGT = new List<DeviceAction>() { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_4 };
                 public static List<DeviceAction> Seq_J_RDR_STT_FIRST_TWS_TGT = new List<DeviceAction>() { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_5 };
                 public static List<DeviceAction> Seq_J_RDR_STT_TWS_TGT_NUM = new List<DeviceAction>() { };
-                public static List<DeviceAction> Seq_J_RDR_BVR = new List<DeviceAction>() { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1 }; // not endpoint (root, disable cmd)
+                public static List<DeviceAction> Seq_J_MENU_BVR = new List<DeviceAction>() { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1 };
                 public static List<DeviceAction> Seq_J_RDR_GO_ACTIVE = new List<DeviceAction>() { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_6 };
                 public static List<DeviceAction> Seq_J_RDR_GO_ACTIVE_BU = new List<DeviceAction>() { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7 };
                 public static List<DeviceAction> Seq_J_RDR_STT_LOCK = new List<DeviceAction>() { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1 }; // not endpoint
@@ -201,7 +201,6 @@ namespace VAICOM.Extensions.RIO
                 public static List<DeviceAction> Seq_J_WPN_AG_RIP_TIME_500 = new List<DeviceAction>() { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_7 };
                 public static List<DeviceAction> Seq_J_WPN_AG_RIP_TIME_990 = new List<DeviceAction>() { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_8 };
                 public static List<DeviceAction> Seq_J_WPN_AG_RIP_DIST = new List<DeviceAction>() { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_3 };
-                public static List<DeviceAction> Seq_J_WPN_AG_RIP_DIST_STEP = new List<DeviceAction>() { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_1 }; // actually not in dist menu
                 public static List<DeviceAction> Seq_J_WPN_AG = new List<DeviceAction>() { RIO.Atom_J_WPN_AG };
                 public static List<DeviceAction> Seq_J_WPN_AA = new List<DeviceAction>() { RIO.Atom_J_WPN_AA };
                 public static List<DeviceAction> Seq_J_WPN_AG_RIP = new List<DeviceAction>() { RIO.Atom_J_WPN_AG_RIP };

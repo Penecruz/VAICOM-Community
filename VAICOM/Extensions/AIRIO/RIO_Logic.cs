@@ -381,7 +381,7 @@ namespace VAICOM
                     // Weapon
                     { "wMsgJ_WPN_AG_SORDN"         ,"\"Select [ Mk81s | Mk82s | Mk83s | Mk84s | Zunis | Paveways | Rockeyes | LUUs | BDUs | TALD | JDAM | 31s | 38s ]\"\nSelect AG Weapon."   },
                     { "wMsgJ_WPN_AG_RIP"           ,"\"Set Ripple [ Quantity.. | Time.. | Distance.. ]\"\nSet Ripple Parameters"   },
-                    { "wMsgJ_WPN_AG_RIP_QTY"       ,"\"Set Ripple Quantity [ 2 | 3 | 4 | 6 | 8 | 16 | 28 ]\"\nSet Ripple Quantity parameter"   },
+                    { "wMsgJ_WPN_AG_RIP_QTY"       ,"\"Set Ripple Quantity [ Step | 2 | 3 | 4 | 6 | 8 | 16 | 28 ]\"\nSet Ripple Quantity parameter"   },
                     { "wMsgJ_WPN_AG_RIP_TIME"      ,"\"Set Ripple Time [ 10 | 20 | 50 | 100 | 200 | 500 | 990 ]\"\nSet Ripple Timer parameter (in ms)"   },
                     { "wMsgJ_WPN_AG_RIP_DIST"      ,"\"Set Ripple Distance [ 5 | 10 | 25 | 50 | 100 | 200 | 400 ]\"\nSet Ripple Spread parameter"   },
                     { "wMsgJ_WPN_AG_SETFUSE"       ,"\"Set Fuse [ Nose | Nose Tail | Safe ]\"\nSet AG weapon fuse parameter"   },

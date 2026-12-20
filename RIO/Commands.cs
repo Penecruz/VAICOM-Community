@@ -56,7 +56,6 @@ namespace VAICOM.Extensions.RIO
             { "wMsgJ_RDR_STT_CHOOSE_SPECIFIC_TGT",  new CommandInfo { uniqueid = 23253, name = "wMsgJ_RDR_STT_CHOOSE_SPECIFIC_TGT", displayname = Labels.aicommands["wMsgJ_RDR_STT_CHOOSE_SPECIFIC_TGT"]    } }, // not endpoint
             { "wMsgJ_RDR_STT_FIRST_TWS_TGT" ,       new CommandInfo { uniqueid = 23254, name = "wMsgJ_RDR_STT_FIRST_TWS_TGT",       displayname = Labels.aicommands["wMsgJ_RDR_STT_FIRST_TWS_TGT"], enabled = true          } },
             { "wMsgJ_RDR_STT_TWS_TGT_NUM" ,         new CommandInfo { uniqueid = 23255, name = "wMsgJ_RDR_STT_TWS_TGT_NUM",         displayname = Labels.aicommands["wMsgJ_RDR_STT_TWS_TGT_NUM"]   } }, // not endpoint, show hint
-            { "wMsgJ_RDR_BVR" ,                     new CommandInfo { uniqueid = 23256, name = "wMsgJ_RDR_BVR",                     displayname = Labels.aicommands["wMsgJ_RDR_BVR"]   } }, // root,disabled
             { "wMsgJ_RDR_GO_ACTIVE" ,               new CommandInfo { uniqueid = 23257, name = "wMsgJ_RDR_GO_ACTIVE",               displayname = Labels.aicommands["wMsgJ_RDR_GO_ACTIVE"], enabled = true                  } },
             { "wMsgJ_RDR_STT_LOCK" ,                new CommandInfo { uniqueid = 23258, name = "wMsgJ_RDR_STT_LOCK",                displayname = Labels.aicommands["wMsgJ_RDR_STT_LOCK"], enabled = true                   } },
             { "wMsgJ_RDR_AUTO" ,                    new CommandInfo { uniqueid = 23259, name = "wMsgJ_RDR_AUTO",                    displayname = Labels.aicommands["wMsgJ_RDR_AUTO"], enabled = true           } },
@@ -186,7 +185,7 @@ namespace VAICOM.Extensions.RIO
             { "wMsgJ_WPN_AG_SETFUSE_NOSE" ,     new CommandInfo { uniqueid = 23417, name = "wMsgJ_WPN_AG_SETFUSE_NOSE",     displayname = Labels.aicommands["wMsgJ_WPN_AG_SETFUSE_NOSE"], enabled = true     } },
             { "wMsgJ_WPN_AG_SETFUSE_SAFE" ,     new CommandInfo { uniqueid = 23418, name = "wMsgJ_WPN_AG_SETFUSE_SAFE",     displayname = Labels.aicommands["wMsgJ_WPN_AG_SETFUSE_SAFE"], enabled = true     } },
             { "wMsgJ_WPN_AG_RIP_QTY" ,          new CommandInfo { uniqueid = 23419, name = "wMsgJ_WPN_AG_RIP_QTY",          displayname = Labels.aicommands["wMsgJ_WPN_AG_RIP_QTY"], enabled = true          } },
-            { "wMsgJ_WPN_AG_RIP_QTY_STEP" ,     new CommandInfo { uniqueid = 23420, name = "wMsgJ_WPN_AG_RIP_QTY_STEP",     displayname = Labels.aicommands["wMsgJ_WPN_AG_RIP_QTY_STEP"]    } }, // was enabled
+            { "wMsgJ_WPN_AG_RIP_QTY_STEP" ,     new CommandInfo { uniqueid = 23420, name = "wMsgJ_WPN_AG_RIP_QTY_STEP",     displayname = Labels.aicommands["wMsgJ_WPN_AG_RIP_QTY_STEP"], enabled = true     } },
             { "wMsgJ_WPN_AG_RIP_QTY_2" ,        new CommandInfo { uniqueid = 23421, name = "wMsgJ_WPN_AG_RIP_QTY_2",        displayname = Labels.aicommands["wMsgJ_WPN_AG_RIP_QTY_2"], enabled = true        } }, //2
             { "wMsgJ_WPN_AG_RIP_QTY_5" ,        new CommandInfo { uniqueid = 23422, name = "wMsgJ_WPN_AG_RIP_QTY_5",        displayname = Labels.aicommands["wMsgJ_WPN_AG_RIP_QTY_5"], enabled = true        } }, //3
             { "wMsgJ_WPN_AG_RIP_QTY_10" ,       new CommandInfo { uniqueid = 23423, name = "wMsgJ_WPN_AG_RIP_QTY_10",       displayname = Labels.aicommands["wMsgJ_WPN_AG_RIP_QTY_10"], enabled = true       } }, //4
@@ -204,7 +203,6 @@ namespace VAICOM.Extensions.RIO
             { "wMsgJ_WPN_AG_RIP_TIME_500" ,     new CommandInfo { uniqueid = 23435, name = "wMsgJ_WPN_AG_RIP_TIME_500",     displayname = Labels.aicommands["wMsgJ_WPN_AG_RIP_TIME_500"], enabled = true     } },
             { "wMsgJ_WPN_AG_RIP_TIME_990" ,     new CommandInfo { uniqueid = 23436, name = "wMsgJ_WPN_AG_RIP_TIME_990",     displayname = Labels.aicommands["wMsgJ_WPN_AG_RIP_TIME_990"], enabled = true     } },
             { "wMsgJ_WPN_AG_RIP_DIST" ,         new CommandInfo { uniqueid = 23437, name = "wMsgJ_WPN_AG_RIP_DIST",         displayname = Labels.aicommands["wMsgJ_WPN_AG_RIP_DIST"], enabled = true         } },
-            { "wMsgJ_WPN_AG_RIP_DIST_STEP" ,    new CommandInfo { uniqueid = 23438, name = "wMsgJ_WPN_AG_RIP_DIST_STEP",    displayname = Labels.aicommands["wMsgJ_WPN_AG_RIP_DIST_STEP"], enabled = true    } },
             { "wMsgJ_WPN_AG" ,                  new CommandInfo { uniqueid = 23439, name = "wMsgJ_WPN_AG",                  displayname = Labels.aicommands["wMsgJ_WPN_AG"]   } }, // root, dont use
             { "wMsgJ_WPN_AA" ,                  new CommandInfo { uniqueid = 23440, name = "wMsgJ_WPN_AA",                  displayname = Labels.aicommands["wMsgJ_WPN_AA"] } }, //root, dont use
             { "wMsgJ_WPN_AG_RIP" ,              new CommandInfo { uniqueid = 23441, name = "wMsgJ_WPN_AG_RIP",              displayname = Labels.aicommands["wMsgJ_WPN_AG_RIP"]  } }, // root, dont use

@@ -85,7 +85,6 @@ namespace VAICOM.Extensions.RIO
             {"wMsgJ_RDR_STT_CHOOSE_SPECIFIC_TGT",   new List<List<DeviceAction>> {Macro.Seq_J_MENU_MAIN, Macro.Seq_J_RDR_STT_CHOOSE_SPECIFIC_TGT }},
             {"wMsgJ_RDR_STT_FIRST_TWS_TGT",         new List<List<DeviceAction>> {Macro.Seq_J_MENU_MAIN, Macro.Seq_J_RDR_STT_FIRST_TWS_TGT       }},
             {"wMsgJ_RDR_STT_TWS_TGT_NUM",           new List<List<DeviceAction>> { }}, // not endpoint, show hint
-            {"wMsgJ_RDR_BVR",                       new List<List<DeviceAction>> {Macro.Seq_J_MENU_MAIN, Macro.Seq_J_RDR_BVR                     }}, // not endpoint (root)
             {"wMsgJ_RDR_GO_ACTIVE",                 new List<List<DeviceAction>> {Macro.Seq_J_MENU_MAIN, Macro.Seq_J_RDR_GO_ACTIVE               }},
             {"wMsgJ_RDR_STT_LOCK",                  new List<List<DeviceAction>> { }},  // not endpoint, show hint
             {"wMsgJ_RDR_AUTO",                      new List<List<DeviceAction>> {Macro.Seq_J_MENU_MAIN, Macro.Seq_J_RDR_AUTO                    }},
@@ -199,7 +198,6 @@ namespace VAICOM.Extensions.RIO
             {"wMsgJ_WPN_AG_RIP_TIME_500",       new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, Macro.Seq_J_WPN_AG_RIP_TIME_500         }},
             {"wMsgJ_WPN_AG_RIP_TIME_990",       new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, Macro.Seq_J_WPN_AG_RIP_TIME_990         }},
             {"wMsgJ_WPN_AG_RIP_DIST",           new List<List<DeviceAction>> {  }}, // not endpoint, show hint
-            {"wMsgJ_WPN_AG_RIP_DIST_STEP",      new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, Macro.Seq_J_WPN_AG_RIP_DIST_STEP        }}, // not in menu!
             {"wMsgJ_WPN_AG",                    new List<List<DeviceAction>> { }}, // not used 
             {"wMsgJ_WPN_AA",                    new List<List<DeviceAction>> { }}, // not used 
             {"wMsgJ_WPN_AG_RIP",                new List<List<DeviceAction>> { }}, // not endpoint, disabled
@@ -766,6 +764,52 @@ namespace VAICOM.Extensions.RIO
 
             public static Dictionary<string, List<List<DeviceAction>>> AuxCommands = new Dictionary<string, List<List<DeviceAction>>>()
             {
+                // Tested A/B standard-wheel paths; retain the legacy macros for B(U) and dynamic input.
+                {"F-14AB:wMsgJ_RDR_ASP_BEAM", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_6, RIO.Atom_J_MENU_OPTION_1 } }},
+                {"F-14AB:wMsgJ_RDR_ASP_NOSE", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_6, RIO.Atom_J_MENU_OPTION_2 } }},
+                {"F-14AB:wMsgJ_RDR_ASP_TAIL", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_6, RIO.Atom_J_MENU_OPTION_3 } }},
+                {"F-14AB:wMsgJ_RDR_AUTO", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_QTY_STEP", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_1 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_QTY_2", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_2 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_QTY_5", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_3 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_QTY_10", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_4 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_QTY_20", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_5 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_QTY_30", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_6 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_TIME_STEP", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_TIME_10", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_2 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_TIME_20", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_3 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_TIME_50", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_4 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_TIME_100", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_5 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_TIME_200", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_6 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_TIME_500", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_7 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_TIME_990", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_8 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_DIST_5", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_1 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_DIST_10", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_2 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_DIST_25", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_3 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_DIST_50", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_4 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_DIST_100", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_5 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_DIST_200", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_6 } }},
+                {"F-14AB:wMsgJ_WPN_AG_RIP_DIST_400", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_3, RIO.Atom_J_MENU_OPTION_7 } }},
+                // Both release commands operate the same toggle; the user tracks the selected state.
+                {"F-14AB:wMsgJ_WPN_AG_SET_PAIRS", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_3 } }},
+                {"F-14AB:wMsgJ_WPN_AG_SET_SNGL", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_3 } }},
+                {"F-14AB:wMsgJ_WPN_AG_STN_18", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_1 } }},
+                {"F-14AB:wMsgJ_WPN_AG_STN_27", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_2 } }},
+                {"F-14AB:wMsgJ_WPN_AG_STN_36", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_4 } }},
+                {"F-14AB:wMsgJ_WPN_AG_STN_45", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_5 } }},
+                // B(U)-only commands must not navigate unrelated A/B wheel slots.
+                {"F-14AB:wMsgJ_WPN_AG_JDAM_WPT_TO_GGW", new List<List<DeviceAction>>()},
+                {"F-14AB:wMsgJ_WPN_AG_JDAM_DESIG_TO_STN", new List<List<DeviceAction>>()},
+                {"F-14AB:wMsgJ_WPN_AG_JDAM_PP_ALL_STN_1", new List<List<DeviceAction>>()},
+                {"F-14AB:wMsgJ_WPN_AG_JDAM_PP_ALL_STN_2", new List<List<DeviceAction>>()},
+                {"F-14AB:wMsgJ_WPN_AG_JDAM_PP_ALL_STN_3", new List<List<DeviceAction>>()},
+                {"F-14AB:wMsgJ_WPN_AG_JDAM_PP_ALL_STN_4", new List<List<DeviceAction>>()},
+                {"F-14AB:wMsgJ_WPN_AG_JDAM_PP_ALL_STN_5", new List<List<DeviceAction>>()},
+                {"F-14AB:wMsgJ_WPN_AG_JDAM_PP_ALL_STN_6", new List<List<DeviceAction>>()},
+                {"F-14AB:wMsgJ_WPN_AG_JDAM_PP_ALL_STN_7", new List<List<DeviceAction>>()},
+                {"F-14AB:wMsgJ_WPN_AG_JDAM_PP_ALL_STN_8", new List<List<DeviceAction>>()},
+                {"F-14AB:wMsgJ_WPN_AG_JETT", new List<List<DeviceAction>>()},
+
                 {"F-14BU:wMsgJ_RDR_GO_ACTIVE", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, Macro.Seq_J_RDR_GO_ACTIVE_BU }},  //F-14B(U) overides list
                 {"F-14BU:wMsgJ_RDR_GO_SILENT", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, Macro.Seq_J_RDR_GO_SILENT_BU }},
                 {"F-14BU:wMsgJ_RAD_182_USE_GUARD", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, Macro.Seq_J_RAD_182_USE_GUARD_BU }},
