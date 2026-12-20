@@ -199,24 +199,14 @@ namespace VAICOM
 
                 public static void NavigationTuneTACANChannel()
                 {
-                    // We work backwards as the command may have been edited with additional segments added.
-                    int bandIndex = GetLastSegmentIndex(5);
-                    string digit1 = GetSegment(bandIndex - 3);
-                    string digit2 = GetSegment(bandIndex - 2);
-                    string digit3 = GetSegment(bandIndex - 1);
-                    // Use the first character for the band so we can support the NATO alphabet.
-                    string tacanBand = GetSegment(bandIndex).Substring(0, 1);
-
-                    // If the command uses zero at the beginning then is in text and the TXTUM
-                    // function does not convert it so we need to do manually.
-                    if (digit1.Equals("zero"))
-                    {
-                        digit1 = "0";
-                    }
+                    // Strip the - (comes from X-ray) from the digits as this is considered numerical by Voice Attack
+                    // Pad the digits to 3 with a leading 0 in the case the zero in the command doesn't come through, i.e. zero.
+                    string tacanChannel = GetNumberFromCommand().Replace("-", "").PadLeft(3, '0');
+                    string tacanBand = GetCommandString().IndexOf("x") > -1 ? "X" : "Y";
                     
-                    CommandCompleted($"Tune TACAN Channel", new List<string> { $"{digit1}{digit2}{digit3}{tacanBand.ToUpper()}" });
+                    CommandCompleted($"Tune TACAN Channel", new List<string> { $"{tacanChannel}{tacanBand}" });
 
-                    HbSendProxyCommand.SendWsoCommand(State.WsoWheelClient, "wMsgWSO_Navigation_TACAN_SelectChannel", $"{digit1}{digit2}{digit3}{tacanBand}");
+                    HbSendProxyCommand.SendWsoCommand(State.WsoWheelClient, "wMsgWSO_Navigation_TACAN_SelectChannel", $"{tacanChannel}{tacanBand}");
                 }
 
                 public static void NavigationTuneTACANStation()
@@ -477,6 +467,11 @@ namespace VAICOM
                     }
 
                     return end - 1;
+                }
+
+                private static string GetCommandString()
+                {
+                    return State.Proxy.Command.Name();
                 }
 
                 private static string GetNumberFromCommand()
