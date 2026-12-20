@@ -2675,6 +2675,24 @@ base.vaicom.objects = {
 	getMissionCallsign = function(unit)
 		return base.vaicom.properties and base.vaicom.properties.missioncallsign and base.vaicom.properties.missioncallsign(unit) or ""
 	end,
+	isZellPlatform = function(unit)
+		if unit == nil then return false end
+		local function isZellType(value)
+			local text = base.string.upper(base.tostring(value or ""))
+			if base.string.find(text, "%f[%a]ZELL%f[%A]") then return true end
+			text = base.string.gsub(text, "[^%a%d]+", " ")
+			return base.string.find(text, "%f[%a]ZERO LENGTH LAUNCH%f[%A]") ~= nil
+		end
+		local desc = getDescCached(unit)
+		if base.type(desc) == "table" and (isZellType(desc.typeName) or isZellType(desc.displayName)) then
+			return true
+		end
+		if unit.getTypeName then
+			local ok, typeName = base.pcall(function() return unit:getTypeName() end)
+			if ok and isZellType(typeName) then return true end
+		end
+		return false
+	end,
 	addUniqueUnit = function(collection, unit)
 		if unit == nil then return end
 		-- Filter out late activation units that aren't activated yet
@@ -2722,8 +2740,14 @@ base.vaicom.objects = {
 	end,	
 	localATCs = function(getside)
 		local Collection = {}
-		Collection = base.coalition.getServiceProviders(getside, base.coalition.service.ATC)
-		return Collection	
+		local providers = base.coalition.getServiceProviders(getside, base.coalition.service.ATC)
+		if base.type(providers) ~= "table" then return providers end
+		for _, unit in base.pairs(providers) do
+			if not base.vaicom.objects.isZellPlatform(unit) then
+				base.table.insert(Collection, unit)
+			end
+		end
+		return Collection
 	end,
 	localAWACSs = function(getside)
 		local Collection = {}
@@ -3031,8 +3055,8 @@ base.vaicom.list = {
 			if locator == nil then return false end
 			local descName = ""
 			local okDesc, desc = base.pcall(function() return locator:getDesc() end)
-			if okDesc and desc ~= nil then
-				descName = base.string.upper(base.tostring(desc.displayName or desc.typeName or ""))
+			if okDesc and base.type(desc) == "table" then
+				descName = base.string.upper(base.tostring(desc.displayName or "") .. " " .. base.tostring(desc.typeName or ""))
 			end
 			local cs = ""
 			local okCs, vCs = base.pcall(base.vaicom.objects.getMissionCallsign, locator)

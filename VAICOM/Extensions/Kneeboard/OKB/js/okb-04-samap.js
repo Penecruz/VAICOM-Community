@@ -2044,8 +2044,8 @@
         const key = resolveMetarKey(text);
         const metar = key ? String(atcMetars[key] || '') : '';
         const typeName = String((a && a.TypeName) || '').trim();
-        const heliTokenText = (text + ' ' + typeName).toUpperCase();
-        const isHeliportLike = /\b(FARP|HELIPORT|HELIPAD|HELI|PAD)\b/.test(heliTokenText);
+        const heliTokenText = (text + ' ' + typeName).toUpperCase().replace(/_/g, ' ');
+        const isHeliportLike = /\b(FARP|FARPS|HELIPORT|HELIPAD|HELI|PAD)\b/.test(heliTokenText);
         const icao = isHeliportLike ? '' : (metarIcao(metar) || tokenIcao(key) || tokenIcao(text));
         const overrideType = resolveOverrideType(icao, text, key, a && a.IcaoType);
         const callsign = String((a && a.Callsign) || '').trim();
