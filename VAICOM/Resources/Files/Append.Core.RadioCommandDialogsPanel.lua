@@ -341,6 +341,8 @@ function selectAndTuneCommunicator(targetCommunicator)
 							-- C-130J Force the matched preset frequency into the device after channel selection
 							-- so the MU page reflects the tuned radio immediately.
 							commDevice:set_frequency(freqMod.frequency)
+						elseif dcsId == "F-8E-Crusader" then
+							syncF8EUhfRadio(freqMod.frequency, channelNum)
 						end
 					elseif commDevice:is_frequency_in_range(freqMod.frequency) then
 						-- If no channel preset match is found, fall back to direct frequency tuning.						
@@ -353,6 +355,9 @@ function selectAndTuneCommunicator(targetCommunicator)
 							manuallyTuneFrequency(commDevice, 3002, 1, base.tonumber(base.string.sub(currentFreq, 1, 2)), base.tonumber(base.string.sub(newFreq, 1, 2)))
 							manuallyTuneFrequency(commDevice, 3003, 1, base.tonumber(base.string.sub(currentFreq, 3, 3)), base.tonumber(base.string.sub(newFreq, 3, 3)))
 							manuallyTuneFrequency(commDevice, 3004, 5, base.tonumber(base.string.sub(currentFreq, 4, 5)), base.tonumber(base.string.sub(newFreq, 4, 5)))
+						elseif dcsId == "F-8E-Crusader" then
+							commDevice:set_frequency(freqMod.frequency)
+							syncF8EUhfRadio(freqMod.frequency, nil)
 						else
 							commDevice:set_frequency(freqMod.frequency)
 						end
@@ -372,6 +377,9 @@ function selectAndTuneCommunicator(targetCommunicator)
 							manuallyTuneFrequency(commDevice, 3002, 1, base.tonumber(base.string.sub(currentFreq, 1, 2)), base.tonumber(base.string.sub(newFreq, 1, 2)))
 							manuallyTuneFrequency(commDevice, 3003, 1, base.tonumber(base.string.sub(currentFreq, 3, 3)), base.tonumber(base.string.sub(newFreq, 3, 3)))
 							manuallyTuneFrequency(commDevice, 3004, 5, base.tonumber(base.string.sub(currentFreq, 4, 5)), base.tonumber(base.string.sub(newFreq, 4, 5)))
+						elseif dcsId == "F-8E-Crusader" then
+							commDevice:set_frequency(freqMod.frequency)
+							syncF8EUhfRadio(freqMod.frequency, nil)
 						else
 							commDevice:set_frequency(freqMod.frequency)
 						end
@@ -422,6 +430,83 @@ function turnRadioKnob(args)
 
 	-- nil means don't reschedule
 	return nil 
+end
+
+function syncF8EUhfRadio(frequencyHz, channelNum)
+	if not base.GetDevice or not base.get_param_handle then
+		return
+	end
+	local radioCtrl = base.GetDevice(12)
+	if not radioCtrl or not radioCtrl.performClickableAction then
+		return
+	end
+
+	local selHandle = base.get_param_handle("F8E_UHF_SELECTION")
+	local curSel = selHandle and base.tonumber(selHandle:get())
+	if curSel == nil then
+		return
+	end
+	curSel = base.math.floor(curSel + 0.5)
+	if curSel < 0 then curSel = 0 elseif curSel > 21 then curSel = 21 end
+
+	local function stepSelection(targetSel)
+		local cmd = targetSel > curSel and 3252 or 3253
+		local steps = base.math.abs(targetSel - curSel)
+		for _ = 1, steps do
+			radioCtrl:performClickableAction(cmd, 1)
+		end
+		curSel = targetSel
+	end
+
+	-- Preset channel 1..20 maps to F8E_UHF_SELECTION 2..21 (0=M, 1=G)
+	local chn = base.tonumber(channelNum)
+	if chn ~= nil then
+		chn = base.math.floor(chn + 0.5)
+		if chn >= 1 and chn <= 20 then
+			stepSelection(chn + 1)
+			return
+		end
+	end
+
+	-- Otherwise tune Manual mode (selection 0) and step the tens/units/tenths dials (225.0 - 399.9 MHz)
+	local freq = base.tonumber(frequencyHz)
+	if freq == nil then
+		return
+	end
+	local targetTenths = base.math.floor((freq / 100000) + 0.5)
+	if targetTenths < 2250 or targetTenths > 3999 then
+		return
+	end
+
+	if curSel ~= 0 then
+		stepSelection(0)
+	end
+
+	local manHandle = base.get_param_handle("F8E_UHF_MANUAL_MHZ")
+	local curManualMhz = manHandle and base.tonumber(manHandle:get())
+	if curManualMhz == nil then
+		return
+	end
+	local curTenths = base.math.floor((curManualMhz * 10) + 0.5)
+	if curTenths < 2250 then curTenths = 2250 elseif curTenths > 3999 then curTenths = 3999 end
+
+	local diff = targetTenths - curTenths
+	local function stepManual(stepSize, upCmd, downCmd)
+		if base.math.abs(diff) < stepSize then
+			return
+		end
+		local count = base.math.floor(base.math.abs(diff) / stepSize)
+		local cmd = diff > 0 and upCmd or downCmd
+		local sign = diff > 0 and 1 or -1
+		for _ = 1, count do
+			radioCtrl:performClickableAction(cmd, 1)
+		end
+		diff = diff - (sign * count * stepSize)
+	end
+
+	stepManual(100, 3254, 3255) -- +/- 10.0 MHz
+	stepManual(10, 3256, 3257)  -- +/- 1.0 MHz
+	stepManual(1, 3258, 3259)   -- +/- 0.1 MHz
 end
 
 local function runDeviceCommand(args)
@@ -1325,9 +1410,20 @@ function ApplySettings(message)
 	if message.tunenum				~= nil 			then
 		local tune = message.tgtdevid and base.GetDevice(message.tgtdevid)
 		local setchn = tune and message.tunechn and base.GetDevice(message.tgtdevid).set_channel and base.GetDevice(message.tgtdevid):set_channel(message.tunechn)
+		local tunedFreq = nil
 		for i= 1, #message.tunefrq do
 			if tune and message.tunefrq and base.GetDevice(message.tgtdevid).set_frequency and base.GetDevice(message.tgtdevid):is_frequency_in_range(message.tunefrq[i]) and base.GetDevice(message.tgtdevid):set_frequency(message.tunefrq[i]) then
+				tunedFreq = message.tunefrq[i]
 				break
+			end
+		end
+		if base.vaicom.state.dcsid == "F-8E-Crusader" then
+			local matchedChannel = message.tunechn
+			if matchedChannel == nil and tunedFreq ~= nil and message.tgtdevid and data.communicators and data.communicators[message.tgtdevid] and data.communicators[message.tgtdevid].channels then
+				matchedChannel = findCommunicatorChannel(data.communicators[message.tgtdevid].channels, tunedFreq)
+			end
+			if matchedChannel ~= nil or tunedFreq ~= nil then
+				syncF8EUhfRadio(tunedFreq, matchedChannel)
 			end
 		end
 		local setmod = tune and message.tunemod and base.GetDevice(message.tgtdevid).set_modulation and base.GetDevice(message.tgtdevid):set_modulation(message.tunemod)
