@@ -7,11 +7,11 @@
       "isbeta": false,
       "isdev": false,
       "productid": 1,
-      "releasedate": 20261221,
-      "version": 3209,
-      "versionstring": "3.2.0.9",
+      "releasedate": 20261222,
+      "version": 3210,
+      "versionstring": "3.2.1.0",
       "downloadurl": "https://raw.githubusercontent.com/Penecruz/VAICOM-Community/Development/VAICOM_Installer/Resources/VAICOMPRO.zip",
-      "releasenotes": "BETA 3.2.0.9 \n - VKB Doghouses now are top layer and not obscured by markup. \n - VKB Navigraph auth token refresh and saving fixes.\n - VKB Navigraph tiles caching refinements to speed up loading through background refresh.\n - F-4E AIRIO bridge redesign to handle new Jester 2.0 Wheel 'Engine'.\n - VKB ZELL 'Zero Length Launch' units showing up as Airfields removed from ATC list and EFB Moving Map.\n - Add F-8E Crusader Community Mod as supported Airframe to Vaicom - Thanks @retired spaz. \n - Phase one Fix F-14 Tomcat A/B broken commands Testers see spreadsheet for what is fixed (RED items).\n - F-4E Phantom TACAN channel commands now uses flexible format commands."
+      "releasenotes": "BETA 3.2.1.0 \n - VKB Doghouses now are top layer and not obscured by markup. \n - VKB Navigraph auth token refresh and saving fixes.\n - VKB Navigraph tiles caching refinements to speed up loading through background refresh.\n - F-4E AIRIO bridge redesign to handle new Jester 2.0 Wheel 'Engine'.\n - VKB ZELL 'Zero Length Launch' units showing up as Airfields removed from ATC list and EFB Moving Map.\n - Add F-8E Crusader Community Mod as supported Airframe to Vaicom - Thanks @retired spaz. \n - Phase one Fix F-14 Tomcat A/B broken commands Testers see spreadsheet for what is fixed (RED items).\n - F-4E Phantom TACAN channel commands now uses flexible format commands.\n - F-14A/B Tomcate fix Select Stations 3 4 5 6 "
     }
   ]
 }

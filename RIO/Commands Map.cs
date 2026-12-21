@@ -765,6 +765,7 @@ namespace VAICOM.Extensions.RIO
             public static Dictionary<string, List<List<DeviceAction>>> AuxCommands = new Dictionary<string, List<List<DeviceAction>>>()
             {
                 // Tested A/B standard-wheel paths; retain the legacy macros for B(U) and dynamic input.
+                {"F-14AB:wMsgLANTIRN_Undesignate", new List<List<DeviceAction>> { Macro.Seq_J_MENU_CONTEXT, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_4 } }},
                 {"F-14AB:wMsgJ_RDR_ASP_BEAM", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_6, RIO.Atom_J_MENU_OPTION_1 } }},
                 {"F-14AB:wMsgJ_RDR_ASP_NOSE", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_6, RIO.Atom_J_MENU_OPTION_2 } }},
                 {"F-14AB:wMsgJ_RDR_ASP_TAIL", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_2, RIO.Atom_J_MENU_OPTION_1, RIO.Atom_J_MENU_OPTION_5, RIO.Atom_J_MENU_OPTION_6, RIO.Atom_J_MENU_OPTION_3 } }},
@@ -795,6 +796,7 @@ namespace VAICOM.Extensions.RIO
                 {"F-14AB:wMsgJ_WPN_AG_SET_SNGL", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_3 } }},
                 {"F-14AB:wMsgJ_WPN_AG_STN_18", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_1 } }},
                 {"F-14AB:wMsgJ_WPN_AG_STN_27", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_2 } }},
+                {"F-14AB:wMsgJ_WPN_AG_STN_3456", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_3 } }},
                 {"F-14AB:wMsgJ_WPN_AG_STN_36", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_4 } }},
                 {"F-14AB:wMsgJ_WPN_AG_STN_45", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_5 } }},
                 {"F-14AB:wMsgJ_WPN_AG_JETT", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_6 } }},
