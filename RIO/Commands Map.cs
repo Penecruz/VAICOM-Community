@@ -800,7 +800,9 @@ namespace VAICOM.Extensions.RIO
                 {"F-14AB:wMsgJ_WPN_AG_STN_36", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_4 } }},
                 {"F-14AB:wMsgJ_WPN_AG_STN_45", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_7, RIO.Atom_J_MENU_OPTION_5 } }},
                 {"F-14AB:wMsgJ_WPN_AG_JETT", new List<List<DeviceAction>> { Macro.Seq_J_MENU_MAIN, new List<DeviceAction> { RIO.Atom_J_MENU_OPTION_4, RIO.Atom_J_MENU_OPTION_6 } }},
-                // B(U)-only commands must not navigate unrelated A/B wheel slots.
+                // B(U)-only commands must not execute on A/B.
+                {"F-14AB:wMsgLANTIRN_QWP_Minus", new List<List<DeviceAction>>()},
+                {"F-14AB:wMsgLANTIRN_QWP_Plus", new List<List<DeviceAction>>()},
                 {"F-14AB:wMsgJ_WPN_AG_JDAM_WPT_TO_GGW", new List<List<DeviceAction>>()},
                 {"F-14AB:wMsgJ_WPN_AG_JDAM_DESIG_TO_STN", new List<List<DeviceAction>>()},
                 {"F-14AB:wMsgJ_WPN_AG_JDAM_PP_ALL_STN_1", new List<List<DeviceAction>>()},
