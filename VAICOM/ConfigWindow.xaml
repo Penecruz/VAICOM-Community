@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:VAICOM.Database"
+        xmlns:ui="clr-namespace:VAICOM.UI"
         xmlns:Properties="clr-namespace:VAICOM.Properties" 
         x:Class="VAICOM.UI.ConfigWindow"
         mc:Ignorable="d"
@@ -179,11 +180,11 @@
                             <ColumnDefinition Width="207*"/>
                             <ColumnDefinition Width="119*"/>
                         </Grid.ColumnDefinitions>
-                        <Image x:Name="PTT_BG" HorizontalAlignment="Left" VerticalAlignment="Center" Source="Resources/Images/UI_2511_BG_PTT_NORM.png" Stretch="Fill" Panel.ZIndex="-1" Grid.ColumnSpan="3"/>
-                        <Image x:Name="PTT_BG_INV" HorizontalAlignment="Left" VerticalAlignment="Center" Source="Resources/Images/UI_2511_BG_PTT_INV.png" Stretch="Fill" Panel.ZIndex="-1" Visibility="Hidden" Grid.ColumnSpan="3"/>
-                        <Image x:Name="PTT_BG_NORM" HorizontalAlignment="Left" VerticalAlignment="Center" Source="Resources/Images/UI_2511_BG_PTT_NORM.png" Stretch="Fill" Panel.ZIndex="-1" Visibility="Hidden" Grid.ColumnSpan="3"/>
-                        <Image x:Name="PTT_BG_MULTI" HorizontalAlignment="Left" VerticalAlignment="Center" Source="Resources/Images/UI_2511_BG_PTT_MULTI.png" Stretch="Fill" Panel.ZIndex="-1" Visibility="Hidden" Grid.ColumnSpan="3"/>
-                        <Image x:Name="PTT_BG_SNGL" HorizontalAlignment="Left" VerticalAlignment="Center" Source="Resources/Images/UI_2511_BG_PTT_SNGL.png" Stretch="Fill" Panel.ZIndex="-1" Visibility="Hidden" Grid.ColumnSpan="3"/>
+                        <Image x:Name="PTT_BG" HorizontalAlignment="Left" VerticalAlignment="Center" Source="{ui:ConfigBackground PTT_NORM}" Stretch="Fill" Panel.ZIndex="-1" Grid.ColumnSpan="3"/>
+                        <Image x:Name="PTT_BG_INV" HorizontalAlignment="Left" VerticalAlignment="Center" Source="{ui:ConfigBackground PTT_INV}" Stretch="Fill" Panel.ZIndex="-1" Visibility="Hidden" Grid.ColumnSpan="3"/>
+                        <Image x:Name="PTT_BG_NORM" HorizontalAlignment="Left" VerticalAlignment="Center" Source="{ui:ConfigBackground PTT_NORM}" Stretch="Fill" Panel.ZIndex="-1" Visibility="Hidden" Grid.ColumnSpan="3"/>
+                        <Image x:Name="PTT_BG_MULTI" HorizontalAlignment="Left" VerticalAlignment="Center" Source="{ui:ConfigBackground PTT_MULTI}" Stretch="Fill" Panel.ZIndex="-1" Visibility="Hidden" Grid.ColumnSpan="3"/>
+                        <Image x:Name="PTT_BG_SNGL" HorizontalAlignment="Left" VerticalAlignment="Center" Source="{ui:ConfigBackground PTT_SNGL}" Stretch="Fill" Panel.ZIndex="-1" Visibility="Hidden" Grid.ColumnSpan="3"/>
                         <Image x:Name="SRS_button_bg" HorizontalAlignment="Left" Height="38" Margin="72,193,0,0" VerticalAlignment="Top" Width="38" Source="Resources/Images/Tacan-Test-Light-On.png" Stretch="None" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="1" Opacity="0.3" Visibility="Hidden"/>
                         <Image x:Name="SRS_Mode_Toggle_On" HorizontalAlignment="Left" Height="20" Margin="80,200,0,0" VerticalAlignment="Top" Width="20" Source="Resources/Images/SRS_Up.png" MouseDown="Toggle_SRS_Mode" Cursor="Hand" Initialized="Toggle_SRS_Mode_On_Init" ToolTip="Select default PTT mapping" Panel.ZIndex="2"/>
                         <Image x:Name="SRS_Mode_Toggle_Off" HorizontalAlignment="Left" Height="20" Margin="80,200,0,0" VerticalAlignment="Top" Width="20" Source="Resources/Images/SRS_Dn.png" MouseDown="Toggle_SRS_Mode" Cursor="Hand" Initialized="Toggle_SRS_Mode_Off_Init" ToolTip="Select SRS PTT mapping" Panel.ZIndex="2"/>
@@ -287,7 +288,7 @@
                             <ColumnDefinition Width="19*"/>
                             <ColumnDefinition Width="336*"/>
                         </Grid.ColumnDefinitions>
-                        <Image HorizontalAlignment="Left" VerticalAlignment="Center" Source="Resources/Images/UI_2511_BG_Prefs.png" Stretch="Fill" Panel.ZIndex="-1" Grid.ColumnSpan="5"/>
+                        <Image HorizontalAlignment="Left" VerticalAlignment="Center" Source="{ui:ConfigBackground Prefs}" Stretch="Fill" Panel.ZIndex="-1" Grid.ColumnSpan="5"/>
                         <Image x:Name="Sidebar2" HorizontalAlignment="Left" Height="118" VerticalAlignment="Center" Width="42" Source="Resources/Images/Sidetitle-Prefs.png" Stretch="None" Margin="6,0,0,0" Grid.ColumnSpan="2"/>
                         <Label x:Name="labelsub2" Content=""  HorizontalContentAlignment="Center" Foreground="#FF686868" FontStyle ="Normal" FontSize="10"  HorizontalAlignment="Left" Margin="0,231,0,0" VerticalAlignment="Top" Height="37" Width="479" Grid.ColumnSpan="5" Initialized="setversionnumber2"/>
                         <CheckBox x:Name="NewRecognitionModel" Content="VSPX Processing" Foreground ="#D0D0D0" FontSize="12" HorizontalAlignment="Left" Margin="59,50,0,0" VerticalAlignment="Top" Checked="SetConfigEnableNewRecognitionModel" Unchecked="SetConfigDisableNewRecognitionModel" Initialized="SetCurrentValueNewRecognitionModel" ToolTip="Use fast speech processing model. Set VA Unrecognized Speech Delay: ON = 500-1000, OFF = 0." Click="ChangedRecognitionModel" BorderThickness="2" BorderBrush="#FF8C9AA4" Grid.ColumnSpan="4" Grid.Column="1"/>
@@ -319,7 +320,7 @@
 
                 <TabItem x:Name="MPPrefs" Header="MP" FontSize="10">
                     <Grid Background="{DynamicResource UiWindowBackgroundBrush}">
-                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="Resources/Images/UI_2511_BG_Prefs.png" Stretch="Fill"/>
+                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="{ui:ConfigBackground Prefs}" Stretch="Fill"/>
                         <Image x:Name="Sidebar10" HorizontalAlignment="Left" Height="118" VerticalAlignment="Center" Width="42" Source="Resources/Images/Sidetitle-Prefs.png" Stretch="None" Margin="6,74,0,72"/>
 
                         <Label x:Name="labelsub10" Content=""  HorizontalContentAlignment="Center" Foreground="#FF686868" FontStyle ="Normal" FontSize="10"  HorizontalAlignment="Left" Margin="0,231,0,-9" VerticalAlignment="Top" Height="37" Width="479" Grid.ColumnSpan="2" Initialized="setversionnumber10"/>
@@ -369,7 +370,7 @@
                             <RowDefinition Height="79*"/>
                             <RowDefinition Height="187*"/>
                         </Grid.RowDefinitions>
-                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="Resources/Images/UI_2511_BG_Prefs.png" Stretch="Fill" Panel.ZIndex="-1" RenderTransformOrigin="0.446,0.852" Grid.RowSpan="2" Grid.ColumnSpan="6"/>
+                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="{ui:ConfigBackground Prefs}" Stretch="Fill" Panel.ZIndex="-1" RenderTransformOrigin="0.446,0.852" Grid.RowSpan="2" Grid.ColumnSpan="6"/>
                         <Image x:Name="Sidebar8" HorizontalAlignment="Left" Height="118" VerticalAlignment="Top" Width="42" Source="Resources/Images/Sidetitle-Prefs.png" Stretch="None" Margin="6,75,0,0" Grid.RowSpan="2"/>
                         <Label x:Name="labelsub8" Content=""  HorizontalContentAlignment="Center" Foreground="#FF686868" FontStyle ="Normal" FontSize="10"  HorizontalAlignment="Left" Margin="0,152,0,0" VerticalAlignment="Top" Height="37" Width="479" Initialized="setversionnumber8" Grid.Row="1" Grid.ColumnSpan="6"/>
 
@@ -442,7 +443,7 @@
                             <RowDefinition Height="79*"/>
                             <RowDefinition Height="187*"/>
                         </Grid.RowDefinitions>
-                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="Resources/Images/UI_2511_BG_Prefs.png" Stretch="Fill" Panel.ZIndex="-1" RenderTransformOrigin="0.446,0.852" Grid.RowSpan="2" Grid.ColumnSpan="5"/>
+                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="{ui:ConfigBackground Prefs}" Stretch="Fill" Panel.ZIndex="-1" RenderTransformOrigin="0.446,0.852" Grid.RowSpan="2" Grid.ColumnSpan="5"/>
                         <Image x:Name="Sidebar11" HorizontalAlignment="Left" Height="118" VerticalAlignment="Top" Width="42" Source="Resources/Images/Sidetitle-Prefs.png" Stretch="None" Margin="6,75,0,0" Grid.RowSpan="2"/>
                         <TextBlock x:Name="OKBOutHeader" FontSize="12" Foreground="#FFEEEEEE" HorizontalAlignment="Left" Margin="26,54,0,0" TextWrapping="Wrap" VerticalAlignment="Top" Width="160" TextAlignment="Center" Height="16" Grid.ColumnSpan="2"><Run Language="en-au" Text="VAICOM "/><Run Text="KNEEBOARD OUT"/></TextBlock>
                         <CheckBox x:Name="OpenKeeboard_Out" Content="Enable" HorizontalAlignment="Left" Margin="53,75,0,0" VerticalAlignment="Top" Click="ConfigAndServerUpdate" Checked="OpenKneeboardOutOn" Unchecked="OpenKneeboardOutOff" Initialized="SetCurrentValueOpenKneeboardOut" Foreground="#D0D0D0" FontSize="12" Width="147" BorderThickness="2" BorderBrush="#FF8C9AA4" ToolTip="Enable VAICOM Kneeboard Out broadcast." Grid.ColumnSpan="3" Grid.RowSpan="2"/>
@@ -462,7 +463,7 @@
 
                 <TabItem x:Name="Configpage" Header="Config" FontSize="10">
                     <Grid Background="{DynamicResource UiWindowBackgroundBrush}">
-                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="Resources/Images/UI_2511_BG_Config.png" Stretch="Fill" Panel.ZIndex="-1" IsEnabled="False"/>
+                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="{ui:ConfigBackground Config}" Stretch="Fill" Panel.ZIndex="-1" IsEnabled="False"/>
                         <Label x:Name="labelconfiguration" Content="CONFIGURATION" HorizontalContentAlignment ="Center" Foreground="#D0D0D0" FontStyle ="Normal" FontWeight="ExtraLight" FontSize="24"  HorizontalAlignment="Left" Margin="0,12,0,0" VerticalAlignment="Top" Width="479" IsEnabled="False" Height="54" Visibility="Hidden"/>
                         <Label x:Name="labelsub3" Content=""  HorizontalContentAlignment="Center" Foreground="#FF686868" FontStyle ="Normal" FontSize="10"  HorizontalAlignment="Left" Margin="0,231,0,-9" VerticalAlignment="Top" Height="37" Width="479" Grid.ColumnSpan="2" Initialized="setversionnumber3"/>
                         <CheckBox x:Name="RunInDebugMode" Foreground="#D0D0D0" FontSize="12" Content="Run in debug mode" HorizontalAlignment="Left" Margin="82,75,0,0" VerticalAlignment="Top" Checked="Setdebugmodeon" Unchecked="Setdebugmodeoff" Initialized="SetCurrentValueDebugMode" Click="ConfigUpdate" ToolTip="Provides detailed information in the VA log window and creates a log file. Not recommended for normal use." BorderThickness="2" BorderBrush="#FF8C9AA4"/>
@@ -504,7 +505,7 @@
                 <TabItem x:Name="Audiopage" Header="Audio" FontSize="10">
                     <Grid Background="{DynamicResource UiWindowBackgroundBrush}">
                         <Image x:Name="Sidebar9" HorizontalAlignment="Left" Height="118" VerticalAlignment="Center" Width="42" Source="Resources/Images/Sidetitle-Config.png" Stretch="None" Margin="6,74,0,72"/>
-                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="Resources/Images/UI_2511_BG_Config.png" Stretch="Fill" Panel.ZIndex="-1" IsEnabled="False"/>
+                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="{ui:ConfigBackground Config}" Stretch="Fill" Panel.ZIndex="-1" IsEnabled="False"/>
                         <Image HorizontalAlignment="Left" Height="26" Margin="330,165,0,0" VerticalAlignment="Top" Width="26" Source="Resources/Images/warningpattern.png"/>
                         <TextBlock x:Name="labelpantx" FontSize="11" Foreground="#FFDBDBDB" HorizontalAlignment="Left" Margin="56,141,0,0" TextWrapping="Wrap" Text="PAN" VerticalAlignment="Top" Width="38" TextAlignment="Center" Height="16" FontWeight="Bold" RenderTransformOrigin="0.5,0.5" Visibility="Hidden"></TextBlock>
 
@@ -593,7 +594,7 @@
 
                 <TabItem x:Name="Editorpage" Header="Editor" FontSize="10">
                     <Grid Background="{DynamicResource UiWindowBackgroundBrush}">
-                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="Resources/Images/UI_2511_BG_Edit.png" Stretch="Fill" Panel.ZIndex="-1"/>
+                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="{ui:ConfigBackground Edit}" Stretch="Fill" Panel.ZIndex="-1"/>
                         <Label x:Name="labeleditor" Content="KEYWORDS EDITOR" HorizontalContentAlignment ="Center" Foreground="#D0D0D0" FontStyle ="Normal" FontWeight="ExtraLight" FontSize="24"  HorizontalAlignment="Left" Margin="0,12,0,0" VerticalAlignment="Top" Width="479" IsEnabled="False" Height="54" Visibility="Hidden"/>
                         <TextBlock x:Name="labeltest" FontSize="11" Foreground="#FFDDDDDD" HorizontalAlignment="Left" Margin="388,63,0,0" TextWrapping="Wrap" Text="TEST" VerticalAlignment="Top" Width="38" TextAlignment="Center" Height="16" FontWeight="Bold" Panel.ZIndex="1" />
                         <TextBlock x:Name="labelvspx" FontSize="10" Foreground="#FFEEEEEE" HorizontalAlignment="Left" Margin="62,194,0,0" TextWrapping="Wrap" Text="VSPX" VerticalAlignment="Top" Width="38" TextAlignment="Center" Height="16" FontWeight="Bold" Panel.ZIndex="1" />
@@ -641,7 +642,7 @@
                             <ColumnDefinition Width="15*"/>
                             <ColumnDefinition Width="107*"/>
                         </Grid.ColumnDefinitions>
-                        <Image HorizontalAlignment="Left" VerticalAlignment="Center" Source="Resources/Images/UI_2511_BG_Help.png" Stretch="Fill" Panel.ZIndex="-1" Grid.ColumnSpan="3"/>
+                        <Image HorizontalAlignment="Left" VerticalAlignment="Center" Source="{ui:ConfigBackground Help}" Stretch="Fill" Panel.ZIndex="-1" Grid.ColumnSpan="3"/>
                         <Label x:Name="labelhelp" Content="HELP AND SUPPORT" HorizontalContentAlignment ="Center" Foreground="#D0D0D0" FontStyle ="Normal" FontWeight="ExtraLight" FontSize="24"  HorizontalAlignment="Left" Margin="0,12,0,0" VerticalAlignment="Top" Width="479" IsEnabled="False" Height="54" Visibility="Hidden" Grid.ColumnSpan="3"/>
                         <Label x:Name="labelsub6" Content=""  HorizontalContentAlignment="Center" Foreground="#FF686868" FontStyle ="Normal" FontSize="10"  HorizontalAlignment="Left" Margin="0,231,0,0" VerticalAlignment="Top" Height="37" Width="479" Grid.ColumnSpan="3" Initialized="setversionnumber6"/>
                         <Label x:Name="taglinehelp" FontSize="12" Foreground="#999" Content="Need help? Use below links to get you sorted." HorizontalContentAlignment="Center" FontStyle ="Normal" FontWeight="ExtraLight" HorizontalAlignment="Left" Margin="0,42,0,0" VerticalAlignment="Top" Height="37" Width="479" Visibility="Hidden" Grid.ColumnSpan="3"/>
@@ -685,7 +686,7 @@
                         <Image x:Name="ProductLogo258" HorizontalAlignment="Left" Height="101" Margin="53,69,0,0" VerticalAlignment="Top" Width="189" Source="Resources/Images/MainMenulogo.png" Grid.Column="2" Grid.ColumnSpan="2"/>
 
                         <Image x:Name="Sidebar1" HorizontalAlignment="Left" Height="118" VerticalAlignment="Top" Width="42" Source="Resources/Images/Sidetitle-About.png" Stretch="None" Margin="6,75,0,0" Grid.ColumnSpan="2"/>
-                        <Image HorizontalAlignment="Left" VerticalAlignment="Center" Source="Resources/Images/UI_2511_BG_About.png" Stretch="Fill" Panel.ZIndex="-1" Grid.ColumnSpan="5"/>
+                        <Image HorizontalAlignment="Left" VerticalAlignment="Center" Source="{ui:ConfigBackground About}" Stretch="Fill" Panel.ZIndex="-1" Grid.ColumnSpan="5"/>
                         <TextBlock x:Name="labellist" FontSize="11" Foreground="#FFDDDDDD" HorizontalAlignment="Left" Margin="59,63,0,0" TextWrapping="Wrap" Text="INFO" VerticalAlignment="Top" Width="38" TextAlignment="Center" Height="16" FontWeight="Bold" Panel.ZIndex="1" Grid.Column="3"/>
                         <Image x:Name="list_button_bg" HorizontalAlignment="Left" Height="38" Margin="60,77,0,0" VerticalAlignment="Top" Width="38" Source="Resources/Images/Tacan-Test-Light-On.png" Stretch="None" RenderTransformOrigin="0.5,0.5" Panel.ZIndex="1" Grid.Column="3"/>
 
@@ -698,7 +699,7 @@
 
                 <TabItem x:Name="Resetpage" Header="Reset" FontSize="10">
                     <Grid Background="{DynamicResource UiWindowBackgroundBrush}" >
-                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="Resources/Images/UI_2511_BG_Reset.png" Stretch="Fill" Panel.ZIndex="-1"/>
+                        <Image HorizontalAlignment="Left" VerticalAlignment="Top" Source="{ui:ConfigBackground Reset}" Stretch="Fill" Panel.ZIndex="-1"/>
                         <TextBlock x:Name="includelabel" HorizontalAlignment="Left" Margin="91,33,0,0"  VerticalAlignment="Top" FontSize="12" Foreground="#FFA0ABAC" Text="CLEAR:" Width="75" Visibility="Hidden"/>
                         <Label x:Name="labelsub7" Content=""  HorizontalContentAlignment="Center" Foreground="#FF686868" FontStyle ="Normal" FontSize="10"  HorizontalAlignment="Left" Margin="0,231,0,-9" VerticalAlignment="Top" Height="37" Width="479" Grid.ColumnSpan="2" Initialized="setversionnumber7"/>
                         <CheckBox x:Name="clearimported" Foreground="#D0D0D0" FontSize="12" Content="Imported" HorizontalAlignment="Left" Margin="82,73,0,0" VerticalAlignment="Top" Checked="Resetimportedon" Unchecked="Resetimportedoff" Initialized="SetCurrentValueResetimported" Click="ConfigUpdate" ToolTip="clear imported menus and ATC" BorderThickness="2" BorderBrush="#FF8C9AA4"/>

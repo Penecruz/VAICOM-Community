@@ -38,9 +38,11 @@ namespace VAICOM
         public static string clientmode = ClientModes.Debug; //set to Normal for release, Debug for development
 
         public static string versionstring = "";
-        public static string pluginversionnumber = "3.2.0"; // used by Theme (Special page)
+        public static string pluginversionnumber = "3.2.1"; // used by Theme (Special page)
         public static string vaminversion = "1.16";
         public static string defProfileName = "VAICOM for DCS World";
+        // Set to "" for standard UI background images, or to a packaged event suffix such as "_xmas".
+        public static string ConfigBackgroundVariant = "";
         // Add a new property to control Voice Access priority
         public static bool UseVoiceAccessPriority { get; set; } = false; // Default to unchecked
 

@@ -316,6 +316,16 @@
     <Resource Include="Resources\Images\UI_2511_BG_PTT_NORM.png" />
     <Resource Include="Resources\Images\UI_2511_BG_PTT_SNGL.png" />
     <Resource Include="Resources\Images\UI_2511_BG_Reset.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_About_xmas.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Config_xmas.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Edit_xmas.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Help_xmas.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Prefs_xmas.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_INV_xmas.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_MULTI_xmas.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_NORM_xmas.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_SNGL_xmas.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Reset_xmas.png" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Resources\Images\PTT_HOT_Left.png" />
