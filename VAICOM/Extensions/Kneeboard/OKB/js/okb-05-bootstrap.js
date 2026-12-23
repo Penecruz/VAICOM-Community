@@ -97,11 +97,25 @@
       if (latestData) render(latestData);
     });
 
-    document.getElementById('nightMode').addEventListener('change', function (ev) {
-      nightModeEnabled = !!ev.target.checked;
+    function setManualNightMode(value) {
+      manualNightModeEnabled = !!value;
       persistNightModePreference();
-      applyNightModeUi();
-      refreshEfbSaMapTilesIfActive();
+      updateNightMode(latestData ? getDisplayData(latestData) : null);
+      if (latestData) render(latestData);
+    }
+
+    function setAutoNightMode(value) {
+      autoNightModeEnabled = !!value;
+      persistOneZeroPreference(autoNightModeStorageKey, autoNightModeEnabled);
+      updateNightMode(latestData ? getDisplayData(latestData) : null);
+      if (latestData) render(latestData);
+    }
+
+    document.getElementById('nightMode').addEventListener('change', function (ev) {
+      setManualNightMode(ev.target.checked);
+    });
+    document.getElementById('autoNightMode').addEventListener('change', function (ev) {
+      setAutoNightMode(ev.target.checked);
     });
 
     document.getElementById('fontSizeSlider').addEventListener('input', function (ev) {
@@ -152,10 +166,10 @@
     });
 
     document.getElementById('overlayNightMode').addEventListener('change', function (ev) {
-      nightModeEnabled = !!ev.target.checked;
-      persistNightModePreference();
-      applyNightModeUi();
-      refreshEfbSaMapTilesIfActive();
+      setManualNightMode(ev.target.checked);
+    });
+    document.getElementById('overlayAutoNightMode').addEventListener('change', function (ev) {
+      setAutoNightMode(ev.target.checked);
     });
 
     document.getElementById('overlayDlinkOn').addEventListener('change', function (ev) {
@@ -1471,8 +1485,9 @@
     defaultNavlogAltDisplayMode = readNavlogAltDisplayModePreference();
     defaultNavlogSpdDisplayMode = readNavlogSpdDisplayModePreference();
     defaultNavlogDistDisplayMode = readNavlogDistDisplayModePreference();
-    nightModeEnabled = readNightModePreference();
-    applyNightModeUi();
+    manualNightModeEnabled = readNightModePreference();
+    autoNightModeEnabled = readOneZeroPreference(autoNightModeStorageKey, false);
+    updateNightMode(null);
     dlinkOnEnabled = readDlinkOnPreference();
     applyDlinkOnUi();
     applyAutoBrowseUi();

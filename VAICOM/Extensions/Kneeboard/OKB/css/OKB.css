@@ -1417,6 +1417,27 @@ body.efb-tab .keywordsPanel {
     box-sizing: border-box;
 }
 
+.efbSaMapNotice {
+    position: absolute;
+    left: 50%;
+    top: 10px;
+    transform: translateX(-50%);
+    z-index: 6;
+    max-width: 80%;
+    padding: 6px 10px;
+    border: 1px solid rgba(124, 134, 146, 0.9);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.78);
+    color: #202a35;
+    text-align: center;
+    pointer-events: none;
+}
+
+body.night-mode .efbSaMapNotice {
+    background: rgba(35, 40, 48, 0.82);
+    color: #f0f0f0;
+}
+
 .efbSaMapBraReadout {
     position: absolute;
     left: 8px;
@@ -2318,6 +2339,16 @@ body.night-mode .fastOwnshipDataPanel {
         width: 24px;
         height: 24px;
     }
+
+.nightModeOption {
+    justify-content: space-between;
+}
+
+.nightModeOption label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
 
 .overlayHint {
     margin-top: 10px;

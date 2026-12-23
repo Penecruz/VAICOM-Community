@@ -79,6 +79,7 @@
     let pendingMissionIdentity = '';
     let pendingMissionIdentityConfirmCount = 0;
     let lastEfbSaMapSelectionKey = '__EFB_OWNSHIP__';
+    let efbSaMapError = '';
     const runtimeState = {
       missionClock: {
         lastSeconds: NaN,
@@ -114,6 +115,7 @@
     const liveRefreshStorageKey = 'vaicom.okb.liveRefreshEnabled';
     const autoBrowseStorageKey = 'vaicom.okb.autoBrowse';
     const nightModeStorageKey = 'vaicom.okb.nightMode';
+    const autoNightModeStorageKey = 'vaicom.okb.autoNightMode';
     const dlinkOnStorageKey = 'vaicom.okb.dlinkOn';
     const contentFontSizeStorageKey = 'vaicom.okb.contentFontSize';
     const navlogAltDisplayModeStorageKey = 'vaicom.okb.navlogAltDisplayMode';
@@ -145,6 +147,9 @@
     const fakeMissionSpeedMax = 8.0;
     let tabKeywordsSplitByTab = {};
     let nightModeEnabled = false;
+    let manualNightModeEnabled = false;
+    let autoNightModeEnabled = false;
+    let autoNightModeStatus = '';
     let dlinkOnEnabled = true;
     let contentFontSizePx = 24;
     let defaultNavlogAltDisplayMode = 'ft';
@@ -169,6 +174,8 @@
     let efbChartsByAirport = {};
     let efbChartsLoadPromiseByAirport = {};
     let efbChartsLastFetchMsByAirport = {};
+    let efbLoadGeneration = 0;
+    let efbContentSession = '';
     let efbSelectedChartByAirport = {};
     let efbViewportByAirport = {};
     let efbLoadingOverlayMessage = '';
@@ -2495,10 +2502,9 @@
     function refreshEfbSaMapTilesIfActive() {
       if (selectedTab !== 'EFB') return;
       if (normalizeEfbViewerMode(efbViewerMode) !== 'sa-map') return;
-      if (typeof disposeOpenFreeMapInstances === 'function') {
-        disposeOpenFreeMapInstances();
+      if (typeof updateOpenFreeMapBaseStyle === 'function') {
+        updateOpenFreeMapBaseStyle(latestData);
       }
-      efbUiDirty = true;
       if (latestData) {
         render(latestData);
       }

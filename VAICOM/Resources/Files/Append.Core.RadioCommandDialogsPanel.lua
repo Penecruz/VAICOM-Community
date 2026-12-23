@@ -6573,6 +6573,8 @@ base.vaicom.state = {
 					end
 				end
 				
+                local missionDate = data.initialized and base.env and base.env.mission and base.env.mission.date or nil
+                if base.type(missionDate) ~= "table" then missionDate = {} end
                 local chunk = {}
 				chunk[1] 		= {
 									dcsversion			= base.vaicom.state.dcsversion,
@@ -6584,6 +6586,9 @@ base.vaicom.state = {
 									pausebasestate		= base.vaicom.state.pause,	
 									theatre				= base.vaicom.state.theatre,
 									sortie				= base.vaicom.state.sortie,
+									missionyear         = base.tonumber(missionDate.Year or missionDate.year) or 0,
+									missionmonth        = base.tonumber(missionDate.Month or missionDate.month) or 0,
+									missionday          = base.tonumber(missionDate.Day or missionDate.day) or 0,
 									task				= base.vaicom.state.task,
 									country 			= base.vaicom.state.country,
 									options				= base.vaicom.state.options,	

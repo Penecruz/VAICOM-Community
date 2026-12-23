@@ -1319,9 +1319,8 @@
       if (!item || !item.map) return false;
 
       const map = item.map;
-      if (!map || !map.isStyleLoaded || !map.isStyleLoaded()) return false;
-
       item.payload = payload;
+      if (!map || !map.isStyleLoaded || !map.isStyleLoaded()) return false;
 
       const bounds = Array.isArray(payload.bounds) ? payload.bounds.slice(0, 4) : null;
       if (bounds && bounds.length === 4) item.bounds = bounds;
@@ -3278,7 +3277,7 @@
 
     function applyOpenFreeMapOwnshipCamera(selected, data) {
       const key = getFlightPlanEtaStartKey(selected);
-      if (!key || !efbSaFollowOwnshipEnabled) return false;
+      if (!key || !efbSaFollowOwnshipEnabled || !getEfbModuleGateState(data || latestData).allowed) return false;
 
       const suppressUntil = Number(efbSaFollowSuppressUntilBySelection[key] || 0);
       if (isFinite(suppressUntil) && suppressUntil > Date.now()) return false;
@@ -3442,22 +3441,15 @@
       }, 66);
     }
 
-    function initializeOpenFreeMapInstances() {
-      const hosts = Array.from(document.querySelectorAll('[data-openfreemap-map-id]'));
-      if (!hosts.length) return;
+    function getOpenFreeMapStyleKey(data) {
+      const mode = nightModeEnabled ? 'night' : 'day';
+      return shouldUseNavigraphSaTiles(data)
+        ? 'navigraph-' + normalizeEfbSaNavigraphLayer(efbSaNavigraphLayer) + '-' + mode
+        : 'openfreemap-' + mode;
+    }
 
-      function shouldUseNavigraphSaTiles() {
-        try {
-          const model = latestData || {};
-          const efb = (model && model.Efb) || {};
-          return !!(efb && efb.AuthPresent);
-        } catch (_) {
-          return false;
-        }
-      }
-
-      function buildOpenFreeMapStyleSpec() {
-        if (!shouldUseNavigraphSaTiles()) {
+    function buildOpenFreeMapStyleSpec(data) {
+        if (!shouldUseNavigraphSaTiles(data)) {
           return nightModeEnabled
             ? 'https://tiles.openfreemap.org/styles/dark'
             : 'https://tiles.openfreemap.org/styles/liberty';
@@ -3488,10 +3480,33 @@
             }
           ]
         };
-      }
+    }
+
+    function updateOpenFreeMapBaseStyle(data) {
+      const key = getOpenFreeMapStyleKey(data);
+      Object.keys(openFreeMapInstancesByContainerId).forEach(function (id) {
+        const item = openFreeMapInstancesByContainerId[id];
+        if (!item || !item.map || item.styleKey === key) return;
+        try {
+          item.styleRenderPending = true;
+          item.map.setStyle(buildOpenFreeMapStyleSpec(data), { diff: false });
+          item.styleKey = key;
+        } catch (error) {
+          item.styleRenderPending = false;
+          efbSaMapError = 'Map background change failed: ' + String(error && error.message || error);
+          setStatus(efbSaMapError, 'warning');
+          updateEfbSaMapNotice(data);
+        }
+      });
+    }
+
+    function initializeOpenFreeMapInstances() {
+      const hosts = Array.from(document.querySelectorAll('[data-openfreemap-map-id]'));
+      if (!hosts.length) return;
 
       ensureOpenFreeMapRuntime(function (ok) {
         hosts.forEach(function (host) {
+          if (!document.documentElement.contains(host)) return;
           const mapId = String(host.getAttribute('data-openfreemap-map-id') || '');
           if (!mapId) return;
           if (openFreeMapInstancesByContainerId[mapId]) return;
@@ -3519,7 +3534,7 @@
             let initialCenterLat = hasStoredView ? Number(viewState.centerLat) : Number(payload.centerLat || 0);
             let initialBearing = isFinite(Number(viewState.bearing)) ? Number(viewState.bearing) : 0;
 
-            if (selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) === 'sa-map' && efbSaFollowOwnshipEnabled) {
+            if (selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) === 'sa-map' && efbSaFollowOwnshipEnabled && getEfbModuleGateState(latestData).allowed) {
               const model = latestData || null;
               const ownship = getPlayerMapPoint(model);
               if (ownship && isFinite(Number(ownship.xNum)) && isFinite(Number(ownship.yNum))) {
@@ -3555,9 +3570,10 @@
                 ? doghouseStartupZoom
                 : defaultMapZoom);
 
+            const styleKey = getOpenFreeMapStyleKey(latestData);
             const map = new maplibregl.Map({
               container: host,
-              style: buildOpenFreeMapStyleSpec(),
+              style: buildOpenFreeMapStyleSpec(latestData),
               center: [initialCenterLon, initialCenterLat],
               zoom: initialZoom,
               bearing: initialBearing,
@@ -3566,8 +3582,14 @@
 
             map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: false }), 'top-right');
 
-            map.on('error', function () {
+            map.on('error', function (event) {
               openFreeMapLastPayloadStatus = 'map-error';
+              const error = event && event.error;
+              if (error) {
+                efbSaMapError = 'Map background error: ' + String(error.message || error);
+                setStatus(efbSaMapError, 'warning');
+                updateEfbSaMapNotice(latestData);
+              }
             });
 
             const item = {
@@ -3576,11 +3598,22 @@
               bounds: bounds,
               host: host,
               payload: payload,
+              styleKey: styleKey,
+              styleRenderPending: false,
             };
 
+            function finishStyleChange() {
+              if (!item.styleRenderPending || !map.isStyleLoaded()) return;
+              item.styleRenderPending = false;
+              efbSaMapError = '';
+              updateEfbSaMapNotice(latestData);
+              renderOpenFreeMapOverlay(item, item.payload);
+            }
+            map.on('styledata', finishStyleChange);
+
             map.on('load', function () {
-              renderOpenFreeMapOverlay(item, payload);
-              if (!hasStoredView && bounds && bounds.length === 4 && !efbSaFollowOwnshipEnabled) {
+              renderOpenFreeMapOverlay(item, item.payload);
+              if (!hasStoredView && bounds && bounds.length === 4 && (!efbSaFollowOwnshipEnabled || !getEfbModuleGateState(latestData).allowed)) {
                 map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], { padding: 36, duration: 0, maxZoom: 11 });
               }
               if (selectedKey && selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) === 'sa-map') {
@@ -3601,6 +3634,7 @@
             });
 
             map.on('idle', function () {
+              finishStyleChange();
               if (!selectedKey) return;
               if (selectedTab !== 'EFB') return;
               if (normalizeEfbViewerMode(efbViewerMode) !== 'sa-map') return;

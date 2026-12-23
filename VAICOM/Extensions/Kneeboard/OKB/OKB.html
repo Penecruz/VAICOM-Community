@@ -75,6 +75,7 @@
       <div class="controls legacyControls">
         <label><input id="autoBrowse" type="checkbox"> Auto Browse</label>
         <label><input id="nightMode" type="checkbox"> Night Mode</label>
+        <label><input id="autoNightMode" type="checkbox"> Auto</label>
         <label><input id="dlinkOn" type="checkbox" checked> DLink ON</label>
         <label>Font Size <input id="fontSizeSlider" type="range" min="18" max="34" step="1" value="24"></label>
         <span id="fontSizeValue">24</span>
@@ -174,7 +175,8 @@
         <button id="overlayCloseBtn" class="overlayCloseBtn" type="button">✕</button>
       </div>
       <label class="overlayOption"><input id="overlayAutoBrowse" type="checkbox"> Auto Browse</label>
-      <label class="overlayOption"><input id="overlayNightMode" type="checkbox"> Night Mode</label>
+      <div class="overlayOption nightModeOption"><label><input id="overlayNightMode" type="checkbox"> Night Mode</label><label><input id="overlayAutoNightMode" type="checkbox"> Auto</label></div>
+      <div id="autoNightModeStatus" class="overlayHint" hidden></div>
       <label class="overlayOption"><input id="overlayDlinkOn" type="checkbox"> DLink ON</label>
       <label class="overlayOption"><input id="overlayEfbAdLanding" type="checkbox"> EFB Display AD on Landing</label>
       <label class="overlayOption"><input id="overlayAutoAtaRecSpd" type="checkbox"> Auto ATA and REC SPD</label>

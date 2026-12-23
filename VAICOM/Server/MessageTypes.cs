@@ -283,6 +283,9 @@ namespace VAICOM
                 public bool pausebasestate;
                 public string theatre;
                 public string sortie;
+                public int missionyear;
+                public int missionmonth;
+                public int missionday;
                 public string task;
                 public string country;
                 public DcsOptions options;
@@ -385,6 +388,9 @@ namespace VAICOM
                 public bool pausebasestate;
                 public string theatre;
                 public string sortie;
+                public int missionyear;
+                public int missionmonth;
+                public int missionday;
                 public string task;
                 public string country;
                 public DcsOptions options;

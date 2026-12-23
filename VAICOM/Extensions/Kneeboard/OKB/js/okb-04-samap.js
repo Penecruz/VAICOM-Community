@@ -2729,6 +2729,15 @@
           break;
         }
       }
+      if (selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) === 'sa-map') {
+        const theatreInfo = getEfbSaMapTheatreInfo(model);
+        theatre = theatreInfo.theatre;
+        if (theatreInfo.unknownRoute) {
+          const center = getTheatreCenterLonLat(theatre);
+          openFreeMapLastPayloadStatus = 'unknown-route-theatre';
+          return { selected: historySelection, theatre: theatre, centerLon: center[0], centerLat: center[1], bounds: null, features: [] };
+        }
+      }
       if (!theatre) {
         openFreeMapLastPayloadStatus = 'no-theatre';
         return null;
@@ -6507,6 +6516,7 @@
       latestData = data;
 
       const displayData = getDisplayData(data);
+      updateNightMode(displayData);
       applyMetarUnitAutoPreference(displayData, false);
       const efbGate = selectedTab === 'EFB' ? getEfbModuleGateState(displayData) : null;
 
@@ -6642,6 +6652,9 @@
       document.getElementById('tabTitle').textContent = 'Tab: ' + tabLabel(selectedTab);
       const tabBody = document.getElementById('tabBody');
       let activeDtcSelection = '';
+      if (selectedTab === 'EFB' && !document.getElementById('efbAirportToggleBtn') && !getEfbModuleGateState(displayData).allowed) {
+        efbViewerMode = 'sa-map';
+      }
       const efbSaMapMode = selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) === 'sa-map';
 
       if (!efbSaMapMode && typeof disposeOpenFreeMapInstances === 'function') {
@@ -6659,24 +6672,51 @@
       } else if (selectedTab === 'EFB') {
         tabBody.className = 'content mainContent';
         const efbGate = getEfbModuleGateState(displayData);
-        if (!efbGate.allowed) {
-          efbLoadingOverlayMessage = '';
+        const contentSession = !efbGate.allowed ? 'offline' : (shouldUseNavigraphSaTiles(data) ? 'navigraph' : 'local');
+        if (contentSession !== efbContentSession) {
+          efbContentSession = contentSession;
+          efbLoadGeneration++;
           efbAvailableAirports = null;
           efbAirportsLoadPromise = null;
           efbAirportEntries = {};
+          efbIcaoByIata = {};
           efbChartsByAirport = {};
-          efbChartsLastFetchMsByAirport = {};
           efbChartsLoadPromiseByAirport = {};
+          efbChartsLastFetchMsByAirport = {};
           efbSelectedChartByAirport = {};
-          efbManuallySelectedAirport = '';
-          efbLastResolvedAirport = '';
-          setEfbLoadingOverlay('');
-          tabBody.innerHTML = '<div class="efbEmpty">' + escapeHtml(getEfbNoModuleMessage()) + '</div>';
-          efbUiDirty = true;
-          efbDrawerOpen = false;
-          efbSelectionFlowActive = false;
-          if (typeof disposeOpenFreeMapInstances === 'function') {
+        }
+        if (efbSaMapMode) {
+          const context = resolveActiveSaMapContext(displayData);
+          const selection = context && context.selected ? String(context.selected) : '__EFB_OWNSHIP__';
+          const host = document.querySelector('#efbChartViewport .fltPlanOpenMapHost[data-openfreemap-selection]');
+          if (host && String(host.getAttribute('data-openfreemap-selection') || '') !== getFlightPlanEtaStartKey(selection)) {
             disposeOpenFreeMapInstances();
+            efbUiDirty = true;
+          }
+        } else {
+          const viewport = document.getElementById('efbChartViewport');
+          if (viewport && viewport.getAttribute('data-chart-allowed') !== (efbGate.allowed ? '1' : '0')) efbUiDirty = true;
+          const navImage = viewport ? viewport.querySelector('.efbChartImageNavigraph') : null;
+          if (navImage && !shouldUseNavigraphSaTiles(data)) {
+            navImage.remove();
+            efbUiDirty = true;
+          }
+        }
+        if (!efbGate.allowed) {
+          setEfbLoadingOverlay('');
+          if (!document.getElementById('efbAirportToggleBtn') || efbUiDirty) {
+            if (efbSaMapMode) disposeOpenFreeMapInstances();
+            let efbHtml = '';
+            try {
+              efbHtml = formatEfbTabContentHtml(displayData);
+            } catch (e) {
+              const message = (e && e.message) ? String(e.message) : 'Unknown EFB render error';
+              setStatus('EFB render error: ' + message, 'warning');
+              efbHtml = '<div class="efbEmpty">EFB render error: ' + escapeHtml(message) + '</div>';
+            }
+            tabBody.innerHTML = efbHtml;
+            bindEfbInteractions(displayData);
+            efbUiDirty = false;
           }
         } else if (!Array.isArray(efbAvailableAirports)) {
           setEfbLoadingOverlay('Loading EFB airports...');
@@ -6780,7 +6820,7 @@
               const saMapContext = resolveActiveSaMapContext(displayData);
               const saMapSelected = (saMapContext && saMapContext.selected)
                 ? String(saMapContext.selected)
-                : String(lastEfbSaMapSelectionKey || '__EFB_OWNSHIP__');
+                : '__EFB_OWNSHIP__';
               if (saMapContext && saMapContext.selected) {
                 lastEfbSaMapSelectionKey = saMapSelected;
               }
@@ -6862,7 +6902,9 @@
         const fallbackSelection = '__EFB_OWNSHIP__';
         const selectionKey = saMapContext && saMapContext.selected
           ? String(saMapContext.selected)
-          : (!fakeMissionEnabled && getEfbModuleGateState(displayData).allowed ? fallbackSelection : '');
+          : fallbackSelection;
+        updateEfbSaMapNotice(displayData);
+        updateOpenFreeMapBaseStyle(latestData);
         if (selectionKey) {
           maybeCaptureEfbSaHistoryTrackSample(selectionKey, displayData);
 

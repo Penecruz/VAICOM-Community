@@ -185,6 +185,9 @@ namespace VAICOM
                     public double CurrentStateTimer;
                     public string CurrentStateSortie;
                     public double CurrentStateTod;
+                    public int CurrentStateMissionYear;
+                    public int CurrentStateMissionMonth;
+                    public int CurrentStateMissionDay;
                     public bool CurrentStateAirborne;
                     public bool HasCurrentStateBpos;
                     public double CurrentStatePosX;
@@ -291,6 +294,9 @@ namespace VAICOM
                             snapshot.CurrentStateTimer = State.currentstate.timer;
                             snapshot.CurrentStateSortie = State.currentstate.sortie ?? "";
                             snapshot.CurrentStateTod = State.currentstate.tod;
+                            snapshot.CurrentStateMissionYear = State.currentstate.missionyear;
+                            snapshot.CurrentStateMissionMonth = State.currentstate.missionmonth;
+                            snapshot.CurrentStateMissionDay = State.currentstate.missionday;
                             snapshot.CurrentStateAirborne = State.currentstate.airborne;
                             snapshot.CurrentStatePayload = State.currentstate.payload;
                             snapshot.CurrentStateDiagnostics = State.currentstate.diagnostics;
@@ -816,10 +822,29 @@ namespace VAICOM
                         && HasModuleIdentity(runtimeData.CurrentStateModuleId);
                 }
 
+                internal static bool IsNavigraphLiveSession()
+                {
+                    OpenKneeboardBridgeRuntimeDataSnapshot data = GetRuntimeDataSnapshot();
+                    return data.HasCurrentState && IsModuleConnectedBroad(data);
+                }
+
+                internal static bool IsNavigraphContentAllowed()
+                {
+                    try
+                    {
+                        return State.activeconfig != null && State.activeconfig.OpenKneeboard_EfbEnabled
+                            && IsNavigraphLiveSession() && OpenKneeboardNavigraphEfbState.HasContentAuth();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Write("Navigraph connection check failed: " + ex.Message, Colors.Warning);
+                        return false;
+                    }
+                }
+
                 internal static OpenKneeboardNavigraphTileRefresh.Context GetNavigraphTileRefreshContext()
                 {
-                    if (!isRunning || State.activeconfig == null || !State.activeconfig.OpenKneeboard_EfbEnabled
-                        || string.IsNullOrWhiteSpace(State.activeconfig.OpenKneeboard_EfbAuthBlob)) return null;
+                    if (!isRunning || !IsNavigraphContentAllowed()) return null;
 
                     OpenKneeboardBridgeRuntimeDataSnapshot data = GetRuntimeDataSnapshot();
                     if (!IsModuleConnectedBroad(data) || !data.HasCurrentState || string.IsNullOrWhiteSpace(data.CurrentStateTheatre)) return null;
@@ -3762,17 +3787,18 @@ namespace VAICOM
                         return;
                     }
 
+                    // Prevent browser caches from bypassing the live Navigraph gate.
+                    if (path == "/okb/efb/charts" || path == "/okb/efb/airports"
+                        || path == "/okb/efb/chart" || path == "/okb/efb/navtile")
+                    {
+                        context.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+                        context.Response.Headers["Pragma"] = "no-cache";
+                    }
+
                     if (path == "/okb/efb/charts")
                     {
                         string airport = context.Request.QueryString["airport"] ?? "";
-                        // If navigraph is enabled and auth present, try navigraph charts first
-                        bool useNavigraph = false;
-                        try
-                        {
-                            string authPayload;
-                            useNavigraph = OpenKneeboardNavigraphEfbState.TryGetDecryptedAuthBlob(out authPayload) && !string.IsNullOrWhiteSpace(authPayload);
-                        }
-                        catch { useNavigraph = false; }
+                        bool useNavigraph = IsNavigraphContentAllowed();
 
                         if (useNavigraph)
                         {
@@ -3794,7 +3820,7 @@ namespace VAICOM
                                         hasNavigraphCharts = false;
                                     }
 
-                                    if (hasNavigraphCharts)
+                                    if (hasNavigraphCharts && IsNavigraphContentAllowed())
                                     {
                                         WriteJson(context.Response, navJson);
                                         return;
@@ -3879,10 +3905,7 @@ namespace VAICOM
                     if (path == "/okb/efb/chart")
                     {
                         string chartId = context.Request.QueryString["id"] ?? "";
-                        // If navigraph auth is present and chartId indicates navigraph provider, proxy via Navigraph API
-                        bool navAuth = false;
-                        try { string auth; navAuth = OpenKneeboardNavigraphEfbState.TryGetDecryptedAuthBlob(out auth) && !string.IsNullOrWhiteSpace(auth); } catch { navAuth = false; }
-                        if (navAuth && chartId.StartsWith("nav:", StringComparison.OrdinalIgnoreCase))
+                        if (chartId.StartsWith("nav:", StringComparison.OrdinalIgnoreCase) && IsNavigraphContentAllowed())
                         {
                             try
                             {
@@ -3910,7 +3933,7 @@ namespace VAICOM
                                         tileBytes = OpenKneeboardNavigraphApiProxy.GetChartImageBytes(navChartId, useNight);
                                     }
 
-                                    if (tileBytes != null && tileBytes.Length > 0)
+                                    if (tileBytes != null && tileBytes.Length > 0 && IsNavigraphContentAllowed())
                                     {
                                         WriteBinary(context.Response, tileBytes, contentType);
                                         return;
@@ -3964,7 +3987,7 @@ namespace VAICOM
                             bytes = null;
                         }
 
-                        if (bytes == null || bytes.Length == 0)
+                        if (bytes == null || bytes.Length == 0 || !IsNavigraphContentAllowed())
                         {
                             context.Response.StatusCode = 404;
                             context.Response.Close();
@@ -5130,18 +5153,8 @@ namespace VAICOM
                     List<string> airports = new List<string>();
                     List<string> localAirports = new List<string>();
                     Dictionary<string, string> airportNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    bool useNavigraph = false;
+                    bool useNavigraph = IsNavigraphContentAllowed();
                     string chartsRoot = GetEfbChartsRootPath();
-
-                    try
-                    {
-                        string authPayload;
-                        useNavigraph = OpenKneeboardNavigraphEfbState.TryGetDecryptedAuthBlob(out authPayload) && !string.IsNullOrWhiteSpace(authPayload);
-                    }
-                    catch
-                    {
-                        useNavigraph = false;
-                    }
 
                     if (useNavigraph)
                     {
@@ -5235,6 +5248,14 @@ namespace VAICOM
                         catch
                         {
                         }
+                    }
+
+                    // A request may outlive the module connection while resolving names.
+                    if (useNavigraph && !IsNavigraphContentAllowed())
+                    {
+                        airports = localAirports.Distinct(StringComparer.OrdinalIgnoreCase)
+                            .OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToList();
+                        airportNames.Clear();
                     }
 
                     var airportEntries = airports
@@ -6768,6 +6789,10 @@ namespace VAICOM
                             server.MissionBriefing = runtimeData.CurrentStateMissionBriefing;
                             server.MissionDetails = runtimeData.CurrentStateMissionDetails;
                             server.MissionTimeSeconds = GetMissionTimeSeconds(runtimeData);
+                            server.MissionYear = runtimeData.CurrentStateMissionYear;
+                            server.MissionMonth = runtimeData.CurrentStateMissionMonth;
+                            server.MissionDay = runtimeData.CurrentStateMissionDay;
+                            server.HasPlayerPosition = runtimeData.HasCurrentStateBpos;
                             server.PlayerPosX = runtimeData.HasCurrentStateBpos ? runtimeData.CurrentStatePosX : 0;
                             server.PlayerPosY = runtimeData.HasCurrentStateBpos ? runtimeData.CurrentStatePosZ : 0;
                             server.PlayerAltFeet = runtimeData.HasCurrentStateBpos ? (runtimeData.CurrentStatePosY * 3.28084) : 0;
@@ -7598,6 +7623,10 @@ namespace VAICOM
                 public string MissionBriefing { get; set; } = "";
                 public string MissionDetails { get; set; } = "";
                 public double MissionTimeSeconds { get; set; }
+                public int MissionYear { get; set; }
+                public int MissionMonth { get; set; }
+                public int MissionDay { get; set; }
+                public bool HasPlayerPosition { get; set; }
                 public double PlayerPosX { get; set; }
                 public double PlayerPosY { get; set; }
                 public double PlayerAltFeet { get; set; }
@@ -7630,6 +7659,10 @@ namespace VAICOM
                         MissionBriefing = MissionBriefing,
                         MissionDetails = MissionDetails,
                         MissionTimeSeconds = MissionTimeSeconds,
+                        MissionYear = MissionYear,
+                        MissionMonth = MissionMonth,
+                        MissionDay = MissionDay,
+                        HasPlayerPosition = HasPlayerPosition,
                         PlayerPosX = PlayerPosX,
                         PlayerPosY = PlayerPosY,
                         PlayerAltFeet = PlayerAltFeet,

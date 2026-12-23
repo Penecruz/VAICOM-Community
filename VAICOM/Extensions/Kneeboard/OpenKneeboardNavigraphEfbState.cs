@@ -170,12 +170,12 @@ namespace VAICOM
                         bool hasStoredAuth = TryGetDecryptedAuthBlob(out authPayload);
                         TokenMetadata token = ParseTokenMetadata(authPayload);
                         bool devBypass = State.activeconfig.OpenKneeboard_EfbDevBypass;
-                        bool liveDcsSession = IsLiveDcsSession(server);
+                        bool liveDcsSession = OpenKneeboardBridge.IsNavigraphLiveSession();
 
                         model.FeatureEnabled = featureEnabled;
                         model.HasAuthBlob = hasAuthBlob;
                         model.AuthReadable = hasStoredAuth;
-                        model.AuthPresent = hasStoredAuth;
+                        model.AuthPresent = hasStoredAuth && HasUsableTokenPayload(authPayload);
                         model.DevBypass = devBypass;
                         model.LiveSession = liveDcsSession;
                         model.ReauthenticationRequired = reauthenticationRequired && !hasAuthBlob;
@@ -209,7 +209,7 @@ namespace VAICOM
                                 model.Message = "Sign in to Navigraph in VAICOM to enable the EFB tab.";
                             }
                         }
-                        else if (!liveDcsSession && !devBypass)
+                        else if (!liveDcsSession)
                         {
                             model.State = "Ready/no live DCS";
                             model.Message = "EFB tab is ready. Connect to a live DCS mission to render Navigraph data.";
@@ -226,9 +226,7 @@ namespace VAICOM
                             else
                             {
                                 model.State = "EFB loaded";
-                                model.Message = devBypass
-                                    ? "EFB loaded using temporary development bypass."
-                                    : "EFB loaded for active simulator session.";
+                                model.Message = "EFB loaded for active simulator session.";
                             }
                         }
                         else
@@ -245,6 +243,12 @@ namespace VAICOM
 
                     model.UpdatedUtc = DateTime.UtcNow;
                     return model;
+                }
+
+                internal static bool HasContentAuth()
+                {
+                    string authPayload;
+                    return TryGetDecryptedAuthBlob(out authPayload) && HasUsableTokenPayload(authPayload);
                 }
 
                 private static bool HasUsableTokenPayload(string authPayload)
@@ -297,19 +301,6 @@ namespace VAICOM
                     }
 
                     return meta;
-                }
-
-                private static bool IsLiveDcsSession(OpenKneeboardServerSnapshot server)
-                {
-                    if (server == null)
-                    {
-                        return false;
-                    }
-
-                    return server.ModuleConnected
-                        && (!string.IsNullOrWhiteSpace(server.Aircraft)
-                            || !string.IsNullOrWhiteSpace(server.MissionTitle)
-                            || !string.IsNullOrWhiteSpace(server.Theater));
                 }
 
                 public class OpenKneeboardEfbSnapshot

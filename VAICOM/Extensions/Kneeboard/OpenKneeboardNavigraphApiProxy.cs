@@ -52,6 +52,7 @@ namespace VAICOM
 
                 public static string BuildChartsJsonFallback(string airport)
                 {
+                    if (!OpenKneeboardBridge.IsNavigraphContentAllowed()) return null;
                     try
                     {
                         string theatre = (VAICOM.State.currentstate == null ? "" : VAICOM.State.currentstate.theatre) ?? "";
@@ -101,6 +102,7 @@ namespace VAICOM
                             string resolvedCatalogUrl = null;
                             foreach (var url in catalogUrls)
                             {
+                                if (!OpenKneeboardBridge.IsNavigraphContentAllowed()) return null;
                                 // try { Log.Write("Navigraph charts request URL: " + url, VAICOM.Static.Colors.Debug); } catch { }
                                 var resp = client.GetAsync(url).GetAwaiter().GetResult();
                                 if (!resp.IsSuccessStatusCode)
@@ -151,6 +153,7 @@ namespace VAICOM
 
                                 if (shouldTrySignedUrl && !string.IsNullOrWhiteSpace(signedUrl))
                                 {
+                                    if (!OpenKneeboardBridge.IsNavigraphContentAllowed()) return null;
                                     // try { Log.Write("Navigraph charts signed URL request: " + signedUrl, VAICOM.Static.Colors.Debug); } catch { }
                                     var signedResp = client.GetAsync(signedUrl).GetAwaiter().GetResult();
                                     if (!signedResp.IsSuccessStatusCode)
@@ -272,6 +275,7 @@ namespace VAICOM
                 public static Dictionary<string, string> GetAirportNamesByIcao(IEnumerable<string> airportIcaos)
                 {
                     var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    if (!OpenKneeboardBridge.IsNavigraphContentAllowed()) return result;
                     try
                     {
                         if (airportIcaos == null)
@@ -331,7 +335,7 @@ namespace VAICOM
                             int attempts = 0;
                             foreach (var icao in missing)
                             {
-                                if (attempts >= 10)
+                                if (attempts >= 10 || !OpenKneeboardBridge.IsNavigraphContentAllowed())
                                 {
                                     break;
                                 }
@@ -981,6 +985,7 @@ namespace VAICOM
 
                 public static byte[] GetChartTileBytes(string chartId, int z, int x, int y)
                 {
+                    if (!OpenKneeboardBridge.IsNavigraphContentAllowed()) return null;
                     try
                     {
                         string cacheKey = "nav_tile_" + chartId + "_" + z + "_" + x + "_" + y;
@@ -1028,6 +1033,7 @@ namespace VAICOM
 
                 public static byte[] GetChartImageBytes(string chartId, bool useNight)
                 {
+                    if (!OpenKneeboardBridge.IsNavigraphContentAllowed()) return null;
                     try
                     {
                         string cacheKey = "nav_chartimg_" + chartId + "_" + (useNight ? "n" : "d");
@@ -1358,6 +1364,7 @@ namespace VAICOM
                     try
                     {
                         cancellationToken.ThrowIfCancellationRequested();
+                        if (!OpenKneeboardBridge.IsNavigraphContentAllowed()) return null;
                         if (z < 0 || z > 18 || x < 0 || y < 0)
                         {
                             return null;
@@ -1380,6 +1387,7 @@ namespace VAICOM
                         lock (tileLock)
                         {
                             cancellationToken.ThrowIfCancellationRequested();
+                            if (!OpenKneeboardBridge.IsNavigraphContentAllowed()) return null;
                             cached = TryReadEnrouteTileCache(cacheKeyBase, maxAge);
                             if (cached != null)
                             {
@@ -1492,6 +1500,7 @@ namespace VAICOM
                                 foreach (var includeBearer in authModes)
                                 {
                                     cancellationToken.ThrowIfCancellationRequested();
+                                    if (!OpenKneeboardBridge.IsNavigraphContentAllowed()) return null;
                                     using (var handler = new HttpClientHandler { UseCookies = true, CookieContainer = cookieJar })
                                     using (var client = new HttpClient(handler))
                                     {
@@ -1549,6 +1558,7 @@ namespace VAICOM
                                             }
 
                                             cancellationToken.ThrowIfCancellationRequested();
+                                            if (!OpenKneeboardBridge.IsNavigraphContentAllowed()) return null;
                                             string cacheKey = cacheKeyBase + (string.IsNullOrWhiteSpace(currentScale) ? "_1x" : "_2x");
                                             TryWriteTileCache(cacheKey, bytes);
                                             return bytes;

@@ -191,7 +191,8 @@
         <h3>Quick Settings Overlay</h3>
         <ul>
           <li><strong>Auto Browse</strong>: Auto-switches tabs based on session events.</li>
-          <li><strong>Night Mode</strong>: Applies darkened styling for low-light readability.</li>
+          <li><strong>Night Mode</strong>: Forces dark styling, tint and night map/chart tiles. This manual setting takes priority over Auto.</li>
+          <li><strong>Auto</strong> (next to Night Mode): Uses mission date, local mission time and ownship position (or theater center) to switch at approximate sunrise and sunset, including polar day/night. Theater time offsets are fixed DCS map offsets. Both settings persist between sessions. If mission date, time or theater is unavailable, Auto waits and the manual Night Mode setting remains in effect; update the DCS VAICOM export files to supply mission date.</li>
           <li><strong>DLink ON</strong>: Enables Data Link-related behavior where applicable.</li>
           <li><strong>EFB Display AD on Landing</strong>: Landing-roll assist. When enabled, EFB auto-switches to SA Map and enables AD quick zoom when <code>GS &lt; 80 kts</code> and <code>WOW = ON</code>. It does NOT auto-revert on takeoff.</li>
           <li><strong>Auto ATA and REC SPD</strong>: Enables automatic ATA capture and speed recommendation workflow on FLT PLN route transit. ATA is captured when ownship crosses within <code>0.75 NM</code> of the next pending waypoint (sim and live modes). Auto ATA remains gated until ownship has been airborne and moved outside the START waypoint capture zone, preventing false captures for co-located departure/return points before takeoff. On capture, recommended speed to get back on time at the next waypoint is auto-applied and a red 3-digit SPD balloon flashes in EFB.</li>
@@ -788,6 +789,7 @@
 
             <h3>Moving Map Controls and Indicators</h3>
             <ul>
+                <li><strong>Background map</strong>: OpenFreeMap is shown without a connected module, or when Navigraph authentication is unavailable. The map starts in Caucasus when no position or recognized route theater is available. A loaded RouteTool route uses its theater; if the theater cannot be determined, its overlays are not plotted and a warning is shown. With Navigraph activated, a transparent notice explains that a cockpit connection is required. When connected with Navigraph authentication, the map switches to Navigraph; it returns to OpenFreeMap on disconnect.</li>
                 <li><strong>Center Ownship</strong>: Recenters the map on ownship immediately.</li>
                 <li><strong>Follow Ownship</strong>: Keeps map camera centered/anchored on ownship until explicitly turned OFF.</li>
                 <li><strong>Track-Up</strong>: Rotates map to ownship heading until explicitly turned OFF.</li>

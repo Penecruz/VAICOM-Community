@@ -422,6 +422,9 @@ namespace VAICOM
                     State.currentstate.pausebasestate = serverMessage.pausebasestate;
                     State.currentstate.theatre = serverMessage.theatre;
                     State.currentstate.sortie = serverMessage.sortie;
+                    State.currentstate.missionyear = serverMessage.missionyear;
+                    State.currentstate.missionmonth = serverMessage.missionmonth;
+                    State.currentstate.missionday = serverMessage.missionday;
                     State.currentstate.task = serverMessage.task;
                     State.currentstate.country = serverMessage.country;
                     State.currentstate.options = serverMessage.options;

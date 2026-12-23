@@ -1120,11 +1120,14 @@
         return;
       }
 
-      efbAirportsLoadPromise = (async function () {
+      const generation = efbLoadGeneration;
+      const loadPromise = (async function () {
         try {
           const res = await fetch('/okb/efb/airports', { cache: 'no-store' });
+          if (generation !== efbLoadGeneration) return;
           if (res.ok) {
             const payload = await res.json();
+            if (generation !== efbLoadGeneration) return;
             const airports = Array.isArray(payload && payload.airports) ? payload.airports : [];
             const entries = Array.isArray(payload && payload.airportEntries) ? payload.airportEntries : [];
             efbAvailableAirports = airports
@@ -1151,16 +1154,18 @@
             efbIcaoByIata = {};
           }
         } catch (_) {
+          if (generation !== efbLoadGeneration) return;
           efbAvailableAirports = [];
           efbAirportEntries = {};
           efbIcaoByIata = {};
         }
       })();
+      efbAirportsLoadPromise = loadPromise;
 
       try {
-        await efbAirportsLoadPromise;
+        await loadPromise;
       } finally {
-        efbAirportsLoadPromise = null;
+        if (efbAirportsLoadPromise === loadPromise) efbAirportsLoadPromise = null;
       }
     }
 
@@ -1332,14 +1337,17 @@
         return key;
       }
 
-      efbChartsLoadPromiseByAirport[key] = (async function () {
+      const generation = efbLoadGeneration;
+      const loadPromise = (async function () {
         try {
           const res = await fetch('/okb/efb/charts?airport=' + encodeURIComponent(key), { cache: 'no-store' });
+          if (generation !== efbLoadGeneration) return;
           efbChartsLastFetchMsByAirport[key] = Date.now();
           if (res.ok) {
             const payload = await res.json();
+            if (generation !== efbLoadGeneration) return;
             efbChartsByAirport[key] = Array.isArray(payload && payload.charts) ? payload.charts : [];
-            if (prunePinnedChartsForAirport(key)) {
+            if (shouldUseNavigraphSaTiles(latestData) && prunePinnedChartsForAirport(key)) {
               persistPinnedChartsPreference();
             }
             if (!efbSelectedChartByAirport[key] && efbChartsByAirport[key].length) {
@@ -1349,15 +1357,17 @@
             efbChartsByAirport[key] = [];
           }
         } catch (_) {
+          if (generation !== efbLoadGeneration) return;
           efbChartsLastFetchMsByAirport[key] = Date.now();
           efbChartsByAirport[key] = [];
         }
       })();
+      efbChartsLoadPromiseByAirport[key] = loadPromise;
 
       try {
-        await efbChartsLoadPromiseByAirport[key];
+        await loadPromise;
       } finally {
-        delete efbChartsLoadPromiseByAirport[key];
+        if (efbChartsLoadPromiseByAirport[key] === loadPromise) delete efbChartsLoadPromiseByAirport[key];
       }
 
       return key;
@@ -1385,7 +1395,50 @@
     }
 
     function getEfbNoModuleMessage() {
-      return 'No Module Connected - You must enter the cockpit for content to be displayed.';
+      return 'No module connected - enter the cockpit to display Navigraph content.';
+    }
+
+    function shouldUseNavigraphSaTiles(data) {
+      const model = data || {};
+      const efb = model.Efb || {};
+      return !!(efb.FeatureEnabled && efb.AuthPresent && efb.LiveSession && (model.Server || {}).ModuleConnected);
+    }
+
+    function getEfbSaMapTheatreInfo(data) {
+      const model = data || {};
+      const server = model.Server || {};
+      const diagnostics = server.Diagnostics || {};
+      if (server.ModuleConnected || (fakeMissionEnabled && fakeMissionState)) {
+        const liveCandidates = [server.Theater, diagnostics.theater, diagnostics.terrain, diagnostics.terrainName];
+        for (let i = 0; i < liveCandidates.length; i++) {
+          const candidate = String(liveCandidates[i] || '').trim();
+          if (candidate && getMapProjectionByTheatre(candidate)) return { theatre: candidate, unknownRoute: false };
+        }
+      }
+      const selected = String(model.DtcSelectedFile || '').trim();
+      if (selected && String(model.DtcJson || '').trim()) {
+        const candidate = inferTheatreCandidateFromSelection(selected);
+        if (candidate && getMapProjectionByTheatre(candidate)) return { theatre: candidate, unknownRoute: false };
+        return { theatre: 'Caucasus', unknownRoute: true };
+      }
+      return { theatre: 'Caucasus', unknownRoute: false };
+    }
+
+    function updateEfbSaMapNotice(data) {
+      const notice = document.getElementById('efbSaMapNotice');
+      if (!notice) return;
+      const model = data || {};
+      const efb = model.Efb || {};
+      const messages = [];
+      if (efb.FeatureEnabled && (efb.AuthPresent || efb.HasAuthBlob) && !efb.LiveSession) {
+        messages.push(getEfbNoModuleMessage());
+      }
+      if (getEfbSaMapTheatreInfo(model).unknownRoute) {
+        messages.push('Route theater unavailable - route overlays cannot be displayed.');
+      }
+      if (efbSaMapError) messages.push(efbSaMapError);
+      notice.textContent = messages.join(' ');
+      notice.hidden = !messages.length;
     }
 
     function normalizeEfbSearchToken(value) {
@@ -1458,10 +1511,7 @@
         overlays: {},
         waypoints: [],
       };
-      const useFallback = !context
-        && !fakeMissionEnabled
-        && getEfbModuleGateState(model).allowed;
-      const effectiveContext = context || (useFallback ? fallbackContext : null);
+      const effectiveContext = context || fallbackContext;
 
       if (!effectiveContext || !effectiveContext.selected || !Array.isArray(effectiveContext.waypoints)) {
         return '<div class="efbSaMapWrap fltPlanOpenMapWrap"><div id="efbSaMapBraReadout" class="fltPlanPage3BraReadout efbSaMapBraReadout"></div></div>';
@@ -1479,6 +1529,7 @@
       } else {
         html += state.mapSvg;
       }
+      html += '<div id="efbSaMapNotice" class="efbSaMapNotice" hidden></div>';
       html += '<div id="efbSaMapBraReadout" class="fltPlanPage3BraReadout efbSaMapBraReadout">' + escapeHtml(state.readout) + '</div>';
       html += '</div>';
       return html;
@@ -1486,10 +1537,6 @@
 
     function formatEfbTabContentHtml(data) {
       const gate = getEfbModuleGateState(data);
-      if (!gate.allowed) {
-        return '<div class="efbEmpty">' + escapeHtml(getEfbNoModuleMessage()) + '</div>';
-      }
-
       const airportKey = getEfbAirportKey(data);
       const charts = efbChartsByAirport[airportKey] || [];
       const cycleCharts = getEfbCycleChartsForAirport(airportKey);
@@ -1698,12 +1745,14 @@
         + '</div>'
         + '</div>'
         + '</div>'
-        + '<div id="efbChartViewport" class="efbViewport' + (isSaMapMode ? ' saMapMode' : '') + '">'
+        + '<div id="efbChartViewport" data-chart-allowed="' + (gate.allowed ? '1' : '0') + '" class="efbViewport' + (isSaMapMode ? ' saMapMode' : '') + '">'
         + (isSaMapMode
           ? formatEfbSaMapViewportHtml(data)
-          : (chartUrl
-            ? ('<img id="efbChartImage" class="efbChartImage ' + (isNavigraphChart ? 'efbChartImageNavigraph' : 'efbChartImageLocal') + '" src="' + chartUrl + '" alt="EFB chart">')
-            : '<div class="efbEmpty">No chart available for selected airport.</div>'))
+          : (!gate.allowed
+            ? '<div class="efbEmpty">Charts are unavailable while no module is connected.</div>'
+            : (chartUrl
+              ? ('<img id="efbChartImage" class="efbChartImage ' + (isNavigraphChart ? 'efbChartImageNavigraph' : 'efbChartImageLocal') + '" src="' + chartUrl + '" alt="EFB chart">')
+              : '<div class="efbEmpty">No chart available for selected airport.</div>')))
         + '</div>'
         + '</div>';
     }
@@ -2950,6 +2999,10 @@
       if (visibleTabs.indexOf(normalized) < 0) return false;
 
       const previousTab = selectedTab;
+      if (previousTab !== 'EFB' && normalized === 'EFB' && !getEfbModuleGateState(latestData).allowed) {
+        efbViewerMode = 'sa-map';
+        efbUiDirty = true;
+      }
       if (previousTab === 'EFB' && normalized !== 'EFB') {
         efbLoadingOverlayMessage = '';
         efbDrawerOpen = false;
@@ -3083,18 +3136,95 @@
     }
 
     function persistNightModePreference() {
-      persistOneZeroPreference(nightModeStorageKey, nightModeEnabled);
+      persistOneZeroPreference(nightModeStorageKey, manualNightModeEnabled);
+    }
+
+    function getAutoNightMode(data) {
+      const server = (data && data.Server) || {};
+      if (!server.ModuleConnected) return { night: null, reason: 'Waiting for a connected module' };
+      const theater = String(server.Theater || '').trim();
+      const normalized = theater.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+      const canonical = mapProjectionAliases[normalized] || Object.keys(mapProjectionCatalog).find(function (key) {
+        return key.replace(/[^A-Za-z0-9]/g, '').toUpperCase() === normalized;
+      });
+      const offsets = { Caucasus: 4, PersianGulf: 4, Nevada: -8, Normandy: 0, TheChannel: 2, Syria: 3,
+        MarianaIslands: 10, Falklands: -3, SinaiMap: 2, Kola: 3, Afghanistan: 4.5, Iraq: 3, GermanyCW: 1 };
+      if (!canonical || !Object.prototype.hasOwnProperty.call(offsets, canonical)) {
+        return { night: null, reason: 'Unsupported theater' };
+      }
+      const year = Number(server.MissionYear);
+      const month = Number(server.MissionMonth);
+      const day = Number(server.MissionDay);
+      const seconds = Number(server.MissionTimeSeconds);
+      if (!Number.isInteger(year) || year < 1900 || year > 9999 || !Number.isInteger(month) || !Number.isInteger(day)
+          || server.MissionTimeSeconds === null || server.MissionTimeSeconds === undefined
+          || !isFinite(seconds) || seconds < 0) return { night: null, reason: 'Waiting for mission date and time' };
+      const start = new Date(Date.UTC(year, month - 1, day));
+      if (start.getUTCFullYear() !== year || start.getUTCMonth() !== month - 1 || start.getUTCDate() !== day) {
+        return { night: null, reason: 'Waiting for a valid mission date' };
+      }
+      let position = null;
+      if (server.HasPlayerPosition && isFinite(Number(server.PlayerPosX)) && isFinite(Number(server.PlayerPosY))) {
+        position = convertDcsXYToLatLon(canonical, Number(server.PlayerPosX), Number(server.PlayerPosY));
+      }
+      const center = getTheatreCenterLonLat(canonical);
+      const lat = position && isFinite(Number(position.lat)) ? Number(position.lat) : (center ? center[1] : NaN);
+      const lon = position && isFinite(Number(position.lon)) ? Number(position.lon) : (center ? center[0] : NaN);
+      if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+        return { night: null, reason: 'Waiting for a valid theater position' };
+      }
+
+      // NOAA fractional-year solar approximation; 90.833 degrees includes atmospheric refraction.
+      const instant = new Date(start.getTime() + (seconds - offsets[canonical] * 3600) * 1000);
+      const utcYear = instant.getUTCFullYear();
+      if (!isFinite(utcYear)) return { night: null, reason: 'Waiting for a valid mission time' };
+      const dayNumber = Math.floor((instant.getTime() - Date.UTC(utcYear, 0, 1)) / 86400000) + 1;
+      const utcMinutes = instant.getUTCHours() * 60 + instant.getUTCMinutes() + instant.getUTCSeconds() / 60;
+      const daysInYear = (Date.UTC(utcYear + 1, 0, 1) - Date.UTC(utcYear, 0, 1)) / 86400000;
+      const gamma = 2 * Math.PI / daysInYear * (dayNumber - 1 + (utcMinutes / 60 - 12) / 24);
+      const equation = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)
+        - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
+      const declination = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
+        - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma)
+        - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
+      const solarMinutes = ((utcMinutes + equation + 4 * lon) % 1440 + 1440) % 1440;
+      const hourAngle = (solarMinutes / 4 - 180) * Math.PI / 180;
+      const latitude = lat * Math.PI / 180;
+      const cosZenith = Math.sin(latitude) * Math.sin(declination)
+        + Math.cos(latitude) * Math.cos(declination) * Math.cos(hourAngle);
+      return { night: cosZenith < Math.cos(90.833 * Math.PI / 180), reason: '' };
+    }
+
+    function updateNightMode(data) {
+      const auto = autoNightModeEnabled ? getAutoNightMode(data) : { night: null, reason: '' };
+      autoNightModeStatus = auto.reason;
+      const enabled = manualNightModeEnabled || (autoNightModeEnabled && auto.night === true);
+      const changed = enabled !== nightModeEnabled;
+      nightModeEnabled = enabled;
+      applyNightModeUi();
+      if (changed) {
+        if (selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) !== 'sa-map') efbUiDirty = true;
+        if (typeof updateOpenFreeMapBaseStyle === 'function' && selectedTab === 'EFB'
+            && normalizeEfbViewerMode(efbViewerMode) === 'sa-map') updateOpenFreeMapBaseStyle(latestData);
+      }
+      return changed;
     }
 
     function applyNightModeUi() {
       document.body.classList.toggle('night-mode', !!nightModeEnabled);
       const box = document.getElementById('nightMode');
-      if (box) box.checked = !!nightModeEnabled;
+      if (box) box.checked = !!manualNightModeEnabled;
       const overlayBox = document.getElementById('overlayNightMode');
-      if (overlayBox) overlayBox.checked = !!nightModeEnabled;
-
-      if (latestData && selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) !== 'sa-map') {
-        render(latestData);
+      if (overlayBox) overlayBox.checked = !!manualNightModeEnabled;
+      [document.getElementById('autoNightMode'), document.getElementById('overlayAutoNightMode')].forEach(function (input) {
+        if (!input) return;
+        input.checked = !!autoNightModeEnabled;
+        input.title = autoNightModeEnabled && autoNightModeStatus ? autoNightModeStatus : 'Switch at mission sunrise and sunset';
+      });
+      const status = document.getElementById('autoNightModeStatus');
+      if (status) {
+        status.hidden = !autoNightModeEnabled || !autoNightModeStatus;
+        status.textContent = status.hidden ? '' : 'Auto Night: ' + autoNightModeStatus;
       }
     }
 
