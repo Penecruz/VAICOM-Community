@@ -1306,6 +1306,7 @@ namespace VAICOM
                 private static Thread listenerThread;
                 private static bool isRunning;
                 private static long lastClientRequestUtcTicks;
+                private static long lastLanClientRequestUtcTicks;
                 private static long fastOwnshipLastLogUtcTicks;
                 private static readonly Guid SavedGamesFolderId = new Guid("4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4");
                 private const int SwRestore = 9;
@@ -1415,6 +1416,16 @@ namespace VAICOM
 
                         DateTime lastRequestUtc = new DateTime(ticks, DateTimeKind.Utc);
                         return (DateTime.UtcNow - lastRequestUtc) <= TimeSpan.FromSeconds(3);
+                    }
+                }
+
+                public static bool HasActiveLanConnection
+                {
+                    get
+                    {
+                        if (!isRunning || !IsOpenKneeboardOutLanAllowed()) return false;
+                        long ticks = Interlocked.Read(ref lastLanClientRequestUtcTicks);
+                        return ticks > 0 && (DateTime.UtcNow - new DateTime(ticks, DateTimeKind.Utc)) <= TimeSpan.FromSeconds(3);
                     }
                 }
 
@@ -3455,6 +3466,7 @@ namespace VAICOM
                         }
 
                         Interlocked.Exchange(ref lastClientRequestUtcTicks, 0);
+                        Interlocked.Exchange(ref lastLanClientRequestUtcTicks, 0);
                         isRunning = true;
                         listenerThread = new Thread(ListenLoop) { IsBackground = true, Name = "OpenKneeboardWebHost" };
                         listenerThread.Start();
@@ -3575,8 +3587,13 @@ namespace VAICOM
 
                 private static void HandleContext(HttpListenerContext context)
                 {
-                    Interlocked.Exchange(ref lastClientRequestUtcTicks, DateTime.UtcNow.Ticks);
+                    long requestTicks = DateTime.UtcNow.Ticks;
+                    Interlocked.Exchange(ref lastClientRequestUtcTicks, requestTicks);
                     string path = context.Request.Url.AbsolutePath.ToLowerInvariant();
+                    if (!context.Request.IsLocal && (path == "/okb/state" || path == "/okb/clock"))
+                    {
+                        Interlocked.Exchange(ref lastLanClientRequestUtcTicks, requestTicks);
+                    }
 
                     if (path == "/okb")
                     {

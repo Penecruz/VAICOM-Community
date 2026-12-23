@@ -42,24 +42,25 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- top row: data / auto / counter / beacon / xmit / chatter / okb -->
+                <!-- top row: data / auto / counter / beacon / xmit / chatter / LAN / VKB -->
                 <Grid Grid.Row="0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="Databug" Grid.Column="0" Style="{StaticResource LcdText}" Text="SP | DP" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="Databug" Grid.Column="0" Style="{StaticResource LcdText}" FontSize="9" Text="SP | DP" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center">
-                        <TextBlock x:Name="Easycommsbug" Style="{StaticResource LcdText}" Text="AUTO" Margin="0,0,6,0"/>
-                        <TextBlock x:Name="Counterbug"   Style="{StaticResource LcdText}" Text="0"    Margin="0,0,6,0"/>
-                        <TextBlock x:Name="Beaconbug"    Style="{StaticResource LcdText}" Text="BCN"  Margin="0,0,6,0" Visibility="Hidden"/>
-                        <TextBlock x:Name="Transmitbug"  Style="{StaticResource LcdText}" Text="XMIT" Margin="0,0,6,0" Visibility="Hidden"/>
-                        <TextBlock x:Name="RCV_Bug" Style="{StaticResource LcdText}" Text="MSG" Visibility="Hidden"/>
+                        <TextBlock x:Name="Easycommsbug" Style="{StaticResource LcdText}" FontSize="9" Text="AUTO" Margin="0,0,3,0"/>
+                        <TextBlock x:Name="Counterbug" Style="{StaticResource LcdText}" FontSize="9" Text="0" Margin="0,0,3,0"/>
+                        <TextBlock x:Name="Beaconbug" Style="{StaticResource LcdText}" FontSize="9" Text="BCN" Margin="0,0,3,0" Visibility="Hidden"/>
+                        <TextBlock x:Name="Transmitbug" Style="{StaticResource LcdText}" FontSize="9" Text="XMIT" Margin="0,0,3,0" Visibility="Hidden"/>
+                        <TextBlock x:Name="RCV_Bug" Style="{StaticResource LcdText}" FontSize="9" Text="MSG" Visibility="Hidden"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
-                        <TextBlock x:Name="Chatterbug" Style="{StaticResource LcdText}" Text="CHTR" Margin="0,0,6,0" Visibility="Hidden"/>
-                        <TextBlock x:Name="OK_Host"    Style="{StaticResource LcdText}" Text="OKB" Visibility="Hidden"/>
+                        <TextBlock x:Name="Chatterbug" Style="{StaticResource LcdText}" FontSize="9" Text="CHTR" Margin="0,0,3,0" Visibility="Hidden"/>
+                        <TextBlock x:Name="LAN_Host" Style="{StaticResource LcdText}" FontSize="9" Text="LAN" Margin="0,0,3,0" Visibility="Hidden"/>
+                        <TextBlock x:Name="OK_Host" Style="{StaticResource LcdText}" FontSize="9" Text="VKB" Visibility="Hidden"/>
                     </StackPanel>
                 </Grid>
 

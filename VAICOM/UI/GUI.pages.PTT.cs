@@ -185,40 +185,29 @@ namespace VAICOM
             }
             public void ChangeOKHostbug()
             {
-                if (State.activeconfig.OpenKneeboard_Out && Extensions.Kneeboard.OpenKneeboardBridge.IsHostRunning)
+                OK_Host.Visibility = State.activeconfig.OpenKneeboard_Out && Extensions.Kneeboard.OpenKneeboardBridge.IsHostRunning
+                    ? Visibility.Visible : Visibility.Hidden;
+                OK_Host.Text = "VKB";
+                if (LAN_Host != null)
                 {
-                    OK_Host.Visibility = Visibility.Visible;
-                    OK_Host.Text = "OKB";
-                }
-                else
-                {
-                    OK_Host.Visibility = Visibility.Hidden;
-                    OK_Host.Text = "OKB";
+                    LAN_Host.Visibility = State.activeconfig.OpenKneeboard_Out_AllowLan ? Visibility.Visible : Visibility.Hidden;
+                    LAN_Host.Text = "LAN";
                 }
             }
 
             public void AlternateOKHostbug()
             {
-                if (!(State.activeconfig.OpenKneeboard_Out && Extensions.Kneeboard.OpenKneeboardBridge.IsHostRunning))
+                if (State.activeconfig.OpenKneeboard_Out && Extensions.Kneeboard.OpenKneeboardBridge.IsHostRunning)
                 {
-                    OK_Host.Text = "OKB";
-                    return;
-                }
-
-                if (Extensions.Kneeboard.OpenKneeboardBridge.HasActiveConnection)
-                {
-                    OK_Host.Text = "OKB";
-                    return;
-                }
-
-                if (OK_Host.Text.Equals(""))
-                {
-                    OK_Host.Text = "OKB";
+                    OK_Host.Text = Extensions.Kneeboard.OpenKneeboardBridge.HasActiveConnection || OK_Host.Text.Length == 0 ? "VKB" : "";
                 }
                 else
                 {
-                    OK_Host.Text = "";
+                    OK_Host.Text = "VKB";
                 }
+
+                LAN_Host.Visibility = State.activeconfig.OpenKneeboard_Out_AllowLan ? Visibility.Visible : Visibility.Hidden;
+                LAN_Host.Text = Extensions.Kneeboard.OpenKneeboardBridge.HasActiveLanConnection || LAN_Host.Text.Length == 0 ? "LAN" : "";
             }
 
             private void Settransmitbug(object sender, EventArgs e)

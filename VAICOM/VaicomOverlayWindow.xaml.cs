@@ -254,9 +254,10 @@ namespace VAICOM
                 Chatterbug.Visibility = State.chatteractive ? Visibility.Visible : Visibility.Hidden;
 
                 bool okbRunning = State.activeconfig.OpenKneeboard_Out && Extensions.Kneeboard.OpenKneeboardBridge.IsHostRunning;
-                // blink (~1s) while the OKB host runs without an active client connection
                 bool okbBlinkOn = Extensions.Kneeboard.OpenKneeboardBridge.HasActiveConnection || blinkOn;
                 OK_Host.Visibility = (okbRunning && okbBlinkOn) ? Visibility.Visible : Visibility.Hidden;
+                bool lanBlinkOn = Extensions.Kneeboard.OpenKneeboardBridge.HasActiveLanConnection || blinkOn;
+                LAN_Host.Visibility = State.activeconfig.OpenKneeboard_Out_AllowLan && lanBlinkOn ? Visibility.Visible : Visibility.Hidden;
 
                 RCV_Bug.Visibility = RcvVisible ? Visibility.Visible : Visibility.Hidden;
 
