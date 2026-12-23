@@ -6,11 +6,11 @@
       "isbeta": false,
       "isdev": false,
       "productid": 1,
-      "releasedate": 20261212,
-      "version": 3205,
-      "versionstring": "3.2.0.5",
-      "downloadurl": "https://github.com/Penecruz/VAICOM-Community/releases/download/v3.2.0.5/VAICOMPRO.zip",
-      "releasenotes": "Release - 3.2.0.5 \n - Add F-104 Starfighter as supported module.\n - Add HF 1/2 radio handling for C-130J-30 "
+      "releasedate": 20261224,
+      "version": 3210,
+      "versionstring": "3.2.1.0",
+      "downloadurl": "https://github.com/Penecruz/VAICOM-Community/releases/download/v3.2.1.0/VAICOMPRO.zip",
+      "releasenotes": "Release - 3.2.1.0\n - Add F-8E Crusader Community Mod as supported module - Thanks @Retired spaz\n - Fix F-4E AIRIO bridge redesign to handle new Jester 2.0 Wheel 'Engine'.\n - Fix F-14 Tomcat A/B broken commands after wheel redesign and alignment with F-14B(U).\n - F-4E Phantom TACAN channel commands now uses flexible format commands.\n - VKB Doghouses now are top layer and not obscured by markup.\n - VKB Navigraph auth token refresh and saving fixes.\n - VKB Navigraph tiles caching refinements to speed up loading through background refresh.\n - VKB ZELL 'Zero Length Launch' units showing up as Airfields removed from ATC list and EFB Moving Map."
     }
   ]
 }
