@@ -659,6 +659,35 @@ namespace VAICOM
                         }
                     }
 
+                    public double?[] GetCachedGrid(string theatre, double west, double south, double east, double north, int size)
+                    {
+                        string folder = GetOkbDemTheatreFolderPath(theatre, false);
+                        var tiles = new Dictionary<string, SrtmTile>(StringComparer.OrdinalIgnoreCase);
+                        var values = new double?[size * size];
+                        double northMercator = Math.Log(Math.Tan(Math.PI / 4.0 + north * Math.PI / 360.0));
+                        double southMercator = Math.Log(Math.Tan(Math.PI / 4.0 + south * Math.PI / 360.0));
+                        for (int row = 0; row < size; row++)
+                        {
+                            double mercator = northMercator + (southMercator - northMercator) * (row + 0.5) / size;
+                            double lat = (2.0 * Math.Atan(Math.Exp(mercator)) - Math.PI / 2.0) * 180.0 / Math.PI;
+                            for (int col = 0; col < size; col++)
+                            {
+                                double lon = west + (east - west) * (col + 0.5) / size;
+                                string id = BuildTileId(lat, lon);
+                                SrtmTile tile;
+                                if (!tiles.TryGetValue(id, out tile))
+                                {
+                                    string mode, error;
+                                    string path = string.IsNullOrEmpty(folder) ? "" : Path.Combine(folder, id + ".hgt.gz");
+                                    tile = File.Exists(path) ? LoadTile(id, path, out mode, out error) : null;
+                                    tiles.Add(id, tile);
+                                }
+                                values[row * size + col] = SampleTile(tile, lat, lon);
+                            }
+                        }
+                        return values;
+                    }
+
                     private static double? SampleTile(SrtmTile tile, double latitude, double longitude)
                     {
                         if (tile == null || tile.Samples == null || tile.Samples.Length == 0 || tile.GridSize <= 1)
@@ -726,6 +755,7 @@ namespace VAICOM
                     public bool HasGroundSpeed;
                     public int Wow;
                     public bool HasWow;
+                    public bool PositionFresh;
                     public DateTime UpdatedUtc;
                 }
 
@@ -1152,7 +1182,7 @@ namespace VAICOM
                     public DateTime UpdatedUtc;
                 }
 
-                public static void UpdateFastOwnship(double x, double y, double z, double? headingDeg, double? groundSpeedKnots, int wow)
+                public static void UpdateFastOwnship(double x, double y, double z, double? headingDeg, double? groundSpeedKnots, int wow, bool positionFresh = false)
                 {
                     if (double.IsNaN(x) || double.IsInfinity(x)
                         || double.IsNaN(y) || double.IsInfinity(y)
@@ -1167,6 +1197,7 @@ namespace VAICOM
                         fastOwnship.X = x;
                         fastOwnship.Y = z;
                         fastOwnship.AltFeet = y * 3.28084;
+                        fastOwnship.PositionFresh = positionFresh;
                         if (headingDeg.HasValue && !double.IsNaN(headingDeg.Value) && !double.IsInfinity(headingDeg.Value))
                         {
                             fastOwnship.HasHeading = true;
@@ -1254,6 +1285,7 @@ namespace VAICOM
                             GroundSpeedKnots = fastOwnship.GroundSpeedKnots,
                             HasWow = fastOwnship.HasWow,
                             Wow = fastOwnship.Wow,
+                            PositionFresh = fastOwnship.PositionFresh,
                             UpdatedUtc = fastOwnship.UpdatedUtc,
                         };
                     }
@@ -3866,6 +3898,12 @@ namespace VAICOM
                         return;
                     }
 
+                    if (path == "/okb/efb/terrain-grid")
+                    {
+                        WriteJson(context.Response, BuildEfbTerrainGridJson(context.Request));
+                        return;
+                    }
+
                     if (path == "/okb/efb/historytracks")
                     {
                         string method = (context.Request.HttpMethod ?? "GET").Trim().ToUpperInvariant();
@@ -4969,7 +5007,8 @@ namespace VAICOM
                         bool moduleConnectedNow = IsModuleConnectedStrict(runtimeData);
 
                         FastOwnshipState ownshipFast;
-                        if (TryGetFastOwnship(out ownshipFast))
+                        bool hasFastPosition = TryGetFastOwnship(out ownshipFast);
+                        if (hasFastPosition)
                         {
                             posX = ownshipFast.X;
                             posY = ownshipFast.Y;
@@ -5019,6 +5058,8 @@ namespace VAICOM
                             posX = posX,
                             posY = posY,
                             altFeet = altFeet,
+                            terrainAltitudeFresh = moduleConnectedNow && hasFastPosition && ownshipFast.PositionFresh,
+                            terrainAltitudeAgeMs = hasFastPosition ? Math.Max(0, (DateTime.UtcNow - ownshipFast.UpdatedUtc).TotalMilliseconds) : -1,
                             hasHeading = hasHeading,
                             headingDeg = headingDeg,
                             hasGroundSpeed = hasGroundSpeed,
@@ -5104,6 +5145,35 @@ namespace VAICOM
                     catch
                     {
                         return "{\"updatedUtc\":\"\",\"moduleConnected\":false,\"hasData\":false,\"isFresh\":false,\"state\":\"OFF\",\"hasFuel\":false}";
+                    }
+                }
+
+                private static string BuildEfbTerrainGridJson(HttpListenerRequest request)
+                {
+                    double west, south, east, north;
+                    var query = request.QueryString;
+                    if (!double.TryParse(query["west"], NumberStyles.Float, CultureInfo.InvariantCulture, out west)
+                        || !double.TryParse(query["south"], NumberStyles.Float, CultureInfo.InvariantCulture, out south)
+                        || !double.TryParse(query["east"], NumberStyles.Float, CultureInfo.InvariantCulture, out east)
+                        || !double.TryParse(query["north"], NumberStyles.Float, CultureInfo.InvariantCulture, out north)
+                        || double.IsNaN(west) || double.IsNaN(south) || double.IsNaN(east) || double.IsNaN(north)
+                        || west < -180 || east > 180 || south < -85 || north > 85 || east <= west || north <= south
+                        || (Math.Floor(east) - Math.Floor(west) + 1) * (Math.Floor(north) - Math.Floor(south) + 1) > 9)
+                    {
+                        return "{\"ok\":false,\"error\":\"invalid_or_large_view\"}";
+                    }
+                    string theatre = GetCurrentTheatre();
+                    if (string.IsNullOrWhiteSpace(theatre)) return "{\"ok\":false,\"error\":\"theatre_unavailable\"}";
+                    const int size = 96;
+                    try
+                    {
+                        var provider = (SrtmSkadiDemProvider)ElevationProvider;
+                        return JsonConvert.SerializeObject(new { ok = true, size, elevationsMeters = provider.GetCachedGrid(theatre, west, south, east, north, size) });
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Write("TERR grid failed: " + ex.Message, Colors.Warning);
+                        return "{\"ok\":false,\"error\":\"terrain_grid_failed\"}";
                     }
                 }
 

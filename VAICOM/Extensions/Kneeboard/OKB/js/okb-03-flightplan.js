@@ -2956,7 +2956,174 @@
       }
     }
 
+    const efbTerrain = { item: null, grid: null, bounds: null, theatre: '', request: null, requestZoom: NaN, gridZoom: NaN, generation: 0, lastRequestMs: 0, lastAltitude: NaN };
+    const efbTerrainZoomRefreshDelta = 0.1;
+
+    function setEfbTerrainStatus(text) {
+      if (efbSaTerrainStatus === text) return;
+      efbSaTerrainStatus = text;
+      updateEfbSaMapNotice(latestData);
+    }
+
+    function clearEfbTerrain() {
+      efbTerrain.generation++;
+      if (efbTerrain.request) efbTerrain.request.abort();
+      efbTerrain.request = null;
+      const map = efbTerrain.item && efbTerrain.item.map;
+      if (map && map.getLayer('okb-terrain')) map.removeLayer('okb-terrain');
+      if (map && map.getSource('okb-terrain')) map.removeSource('okb-terrain');
+      efbTerrain.item = null;
+      efbTerrain.grid = null;
+      efbTerrain.bounds = null;
+      efbTerrain.theatre = '';
+      efbTerrain.requestZoom = NaN;
+      efbTerrain.gridZoom = NaN;
+      efbTerrain.lastRequestMs = 0;
+      efbTerrain.lastAltitude = NaN;
+    }
+
+    function paintEfbTerrain(item, altitude) {
+      const map = item.map;
+      if (!map.isStyleLoaded() || !efbTerrain.grid || !efbTerrain.bounds) return;
+      const grid = efbTerrain.grid;
+      const size = grid.size;
+      const canvas = document.createElement('canvas');
+      canvas.width = size * 8;
+      canvas.height = size * 8;
+      const ctx = canvas.getContext('2d');
+      const image = ctx.createImageData(canvas.width, canvas.height);
+      let missing = 0;
+      for (let row = 0; row < size; row++) {
+        for (let col = 0; col < size; col++) {
+          const meters = grid.elevationsMeters[row * size + col];
+          if (meters === null || !Number.isFinite(meters)) { missing++; continue; }
+          const delta = meters * 3.280839895 - altitude;
+          if (delta < -1000) continue;
+          for (let dy = 0; dy < 8; dy++) {
+            for (let dx = 0; dx < 8; dx++) {
+              const x = col * 8 + dx, y = row * 8 + dy;
+              if ((x + y) % 16 >= 3) continue;
+              const index = (y * canvas.width + x) * 4;
+              image.data[index] = 255;
+              image.data[index + 1] = delta >= 0 ? 32 : 210;
+              image.data[index + 2] = 0;
+              image.data[index + 3] = 120;
+            }
+          }
+        }
+      }
+      ctx.putImageData(image, 0, 0);
+      const b = efbTerrain.bounds;
+      const coordinates = [[b.west, b.north], [b.east, b.north], [b.east, b.south], [b.west, b.south]];
+      const url = canvas.toDataURL();
+      const source = map.getSource('okb-terrain');
+      if (source) {
+        source.updateImage({ url: url, coordinates: coordinates });
+      } else {
+        map.addSource('okb-terrain', { type: 'image', url: url, coordinates: coordinates });
+        const layers = (map.getStyle() && map.getStyle().layers) || [];
+        const firstSymbol = layers.find(function (layer) { return layer.type === 'symbol'; });
+        map.addLayer({ id: 'okb-terrain', type: 'raster', source: 'okb-terrain', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } }, firstSymbol && firstSymbol.id);
+      }
+      efbTerrain.lastAltitude = altitude;
+      setEfbTerrainStatus(missing ? 'TERR partial - DEM coverage missing.' : '');
+    }
+
+    function tickEfbTerrain() {
+      const active = selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) === 'sa-map';
+      if (!efbSaTerrainEnabled || !active) {
+        if (efbTerrain.item || efbTerrain.request) clearEfbTerrain();
+        setEfbTerrainStatus('');
+        return;
+      }
+      const gate = getEfbModuleGateState(latestData);
+      const fresh = efbSaOwnshipFast.terrainAltitudeFresh === true
+        && Date.now() - Number(efbSaOwnshipFast.terrainAltitudePollMs || 0) < 2500;
+      const altitude = Number(efbSaOwnshipFast.terrainAltitudeFeet);
+      if (!gate.liveSession || !fresh || !Number.isFinite(altitude)) {
+        if (efbTerrain.item || efbTerrain.request) clearEfbTerrain();
+        setEfbTerrainStatus('TERR not available');
+        return;
+      }
+      const item = Object.keys(openFreeMapInstancesByContainerId).map(function (id) { return openFreeMapInstancesByContainerId[id]; }).find(function (entry) {
+        return entry && entry.host && document.documentElement.contains(entry.host) && entry.host.closest('.efbSaMapWrap');
+      });
+      if (!item || !item.map) {
+        setEfbTerrainStatus('TERR waiting for map.');
+        return;
+      }
+      const canvas = item.map.getCanvas();
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      const center = width > 0 && height > 0 ? item.map.unproject([width / 2, height / 2]) : null;
+      const top = center ? item.map.unproject([width / 2, 0]) : null;
+      const rangeNm = center && top ? center.distanceTo(top) / 1852 : NaN;
+      if (!Number.isFinite(rangeNm) || rangeNm > 40) {
+        if (efbTerrain.item || efbTerrain.request) clearEfbTerrain();
+        setEfbTerrainStatus('TERR unavailable - zoom in to 40 NM map range.');
+        return;
+      }
+      if (!item.map.isStyleLoaded()) {
+        setEfbTerrainStatus('TERR waiting for map.');
+        return;
+      }
+      const theatre = String(efbSaOwnshipFast.theater || '').trim();
+      if (!theatre) { clearEfbTerrain(); setEfbTerrainStatus('TERR unavailable - theater unknown.'); return; }
+      if (efbTerrain.item && (efbTerrain.item !== item || efbTerrain.theatre !== theatre)) clearEfbTerrain();
+      efbTerrain.item = item;
+      efbTerrain.theatre = theatre;
+      const bounds = item.map.getBounds();
+      const b = { west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth() };
+      const tileCount = (Math.floor(b.east) - Math.floor(b.west) + 1) * (Math.floor(b.north) - Math.floor(b.south) + 1);
+      if (b.west < -180 || b.east > 180 || b.south < -85 || b.north > 85 || tileCount > 9) {
+        clearEfbTerrain();
+        setEfbTerrainStatus('TERR unavailable - zoom in for terrain.');
+        return;
+      }
+      if (efbTerrain.grid && (altitude !== efbTerrain.lastAltitude || !item.map.getLayer('okb-terrain'))) paintEfbTerrain(item, altitude);
+      const old = efbTerrain.bounds;
+      const needsGrid = !old || b.west < old.west || b.east > old.east || b.south < old.south || b.north > old.north;
+      const zoom = item.map.getZoom();
+      const zoomChanged = !Number.isFinite(efbTerrain.gridZoom) || Math.abs(zoom - efbTerrain.gridZoom) >= efbTerrainZoomRefreshDelta;
+      if (efbTerrain.request && Math.abs(zoom - efbTerrain.requestZoom) >= efbTerrainZoomRefreshDelta) {
+        efbTerrain.request.abort();
+        efbTerrain.request = null;
+      }
+      const now = Date.now();
+      const requestInterval = zoomChanged ? 500 : 3000;
+      if (!efbTerrain.request && (((needsGrid || zoomChanged) && now - efbTerrain.lastRequestMs >= requestInterval) || (now - efbTerrain.lastRequestMs >= 20000))) {
+        const controller = new AbortController();
+        const generation = efbTerrain.generation;
+        efbTerrain.request = controller;
+        efbTerrain.requestZoom = zoom;
+        efbTerrain.lastRequestMs = now;
+        setEfbTerrainStatus('TERR loading terrain...');
+        const query = '?west=' + encodeURIComponent(b.west) + '&south=' + encodeURIComponent(b.south) + '&east=' + encodeURIComponent(b.east) + '&north=' + encodeURIComponent(b.north);
+        fetch('/okb/efb/terrain-grid' + query, { cache: 'no-store', signal: controller.signal })
+          .then(function (response) { if (!response.ok) throw new Error('HTTP ' + response.status); return response.json(); })
+          .then(function (grid) {
+            if (generation !== efbTerrain.generation || efbTerrain.item !== item || efbTerrain.request !== controller) return;
+            if (Math.abs(item.map.getZoom() - zoom) >= efbTerrainZoomRefreshDelta) return;
+            if (!grid || grid.ok !== true || grid.size !== 96 || !Array.isArray(grid.elevationsMeters) || grid.elevationsMeters.length !== 96 * 96) throw new Error('invalid terrain grid');
+            efbTerrain.grid = grid;
+            efbTerrain.bounds = b;
+            efbTerrain.gridZoom = zoom;
+            efbTerrain.lastAltitude = NaN;
+            tickEfbTerrain();
+          })
+          .catch(function (error) {
+            if (generation !== efbTerrain.generation || efbTerrain.request !== controller || error.name === 'AbortError') return;
+            console.warn('TERR:', error);
+            setEfbTerrainStatus('TERR unavailable - terrain grid failed.');
+          })
+          .finally(function () { if (efbTerrain.request === controller) efbTerrain.request = null; });
+      } else if (needsGrid && efbTerrain.grid) {
+        setEfbTerrainStatus('TERR partial - map area not yet loaded.');
+      }
+    }
+
     function disposeOpenFreeMapInstances() {
+      clearEfbTerrain();
       const ids = Object.keys(openFreeMapInstancesByContainerId);
       ids.forEach(function (id) {
         const item = openFreeMapInstancesByContainerId[id];
@@ -3678,6 +3845,10 @@
               suppressFollowByUserInput(12000);
             });
 
+            map.on('zoomend', function () {
+              if (efbSaTerrainEnabled) tickEfbTerrain();
+            });
+
             map.on('rotatestart', function () {
               suppressFollowByUserInput(12000);
             });
@@ -4027,6 +4198,13 @@
             efbSaOwnshipFast.posX = posX;
             efbSaOwnshipFast.posY = posY;
             efbSaOwnshipFast.altFeet = Number(payload.altFeet);
+            if (nowMs >= Number(efbSaOwnshipFast.terrainAltitudeRequestMs || 0)) {
+              const sourceAge = Number(payload.terrainAltitudeAgeMs);
+              efbSaOwnshipFast.terrainAltitudeFresh = payload.terrainAltitudeFresh === true && Number.isFinite(sourceAge) && sourceAge >= 0;
+              efbSaOwnshipFast.terrainAltitudeFeet = payload.altFeet === null ? NaN : Number(payload.altFeet);
+              efbSaOwnshipFast.terrainAltitudePollMs = nowMs - sourceAge;
+              efbSaOwnshipFast.terrainAltitudeRequestMs = nowMs;
+            }
             efbSaOwnshipFast.headingDeg = Number(payload.headingDeg);
             efbSaOwnshipFast.hasHeading = payload.hasHeading === true && isFinite(Number(payload.headingDeg));
             efbSaOwnshipFast.hasGroundSpeed = payload.hasGroundSpeed === true && isFinite(Number(payload.groundSpeedKnots));

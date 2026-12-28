@@ -127,6 +127,7 @@
     const efbSaTrackUpEnabledStorageKey = 'vaicom.okb.efbSaTrackUpEnabled';
     const efbSaAnchorModeStorageKey = 'vaicom.okb.efbSaAnchorMode';
     const efbSaUseFastOwnshipStorageKey = 'vaicom.okb.efbSaUseFastOwnship';
+    const efbSaTerrainStorageKey = 'vaicom.okb.efbSaTerrain';
     const efbAdLandingEnabledStorageKey = 'vaicom.okb.efbAdLandingEnabled';
     const efbSaNavigraphLayerStorageKey = 'vaicom.okb.efbSaNavigraphLayer';
     const efbSaDoghousesEnabledStorageKey = 'vaicom.okb.efbSaDoghousesEnabled';
@@ -205,6 +206,8 @@
     let efbSaTrackUpEnabled = false;
     let efbSaAnchorMode = 'center';
     let efbSaUseFastOwnshipEnabled = true;
+    let efbSaTerrainEnabled = false;
+    let efbSaTerrainStatus = '';
     let efbAdLandingEnabled = false;
     let efbSaNavigraphLayer = 'vfr';
     let efbSaShowDoghouses = true;

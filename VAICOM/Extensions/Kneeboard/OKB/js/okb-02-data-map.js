@@ -474,8 +474,8 @@
       const theatreToken = String(theatre || '').trim();
       const tileIds = [];
       const seen = {};
-      for (let dLat = -1; dLat <= 1; dLat++) {
-        for (let dLon = -1; dLon <= 1; dLon++) {
+      for (const dLat of [0, -1, 1]) {
+        for (const dLon of [0, -1, 1]) {
           const sampleLat = Math.max(-89.999999, Math.min(89.999999, latFloor + dLat + 0.5));
           const sampleLon = Math.max(-179.999999, Math.min(179.999999, lonFloor + dLon + 0.5));
           const tileId = computeEfbSaSrtmTileId(sampleLat, sampleLon);
@@ -1437,6 +1437,7 @@
         messages.push('Route theater unavailable - route overlays cannot be displayed.');
       }
       if (efbSaMapError) messages.push(efbSaMapError);
+      if (efbSaTerrainEnabled && efbSaTerrainStatus === 'TERR not available') messages.push(efbSaTerrainStatus);
       notice.textContent = messages.join(' ');
       notice.hidden = !messages.length;
     }
@@ -1696,6 +1697,7 @@
         + '<span class="efbRailSpacer" aria-hidden="true"></span>'
         + '<button id="efbRotateToolsBtn" type="button" class="efbRailBtn' + (isSaMapMode ? ' efbRailBtnHidden' : '') + '" title="Chart orientation tools">⤾</button>'
         + '<button id="efbQuickAdZoomBtn" type="button" class="efbRailBtn' + (isSaMapMode ? '' : ' efbRailBtnHidden') + (saQuickZoomActive ? ' active' : '') + '" title="Aerodrome quick zoom">AD</button>'
+        + '<button id="efbTerrainBtn" type="button" class="efbRailBtn' + (isSaMapMode ? '' : ' efbRailBtnHidden') + (efbSaTerrainEnabled ? ' active' : '') + '" title="Terrain shading ' + (efbSaTerrainEnabled ? 'ON' : 'OFF') + '" aria-label="Toggle terrain shading" aria-pressed="' + (efbSaTerrainEnabled ? 'true' : 'false') + '"><svg class="efbRailIconSvg" viewBox="0 0 64 64" aria-hidden="true"><path d="M5 51 24 18 34 35 41 24 59 51Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M12 56h40" stroke="currentColor" stroke-width="4"/></svg></button>'
         + '</div>'
         + '<div id="efbRightActionDrawer" class="' + (isSaMapMode ? 'efbRightActionDrawer closed' : (efbRightToolsOpen ? 'efbRightActionDrawer' : 'efbRightActionDrawer closed')) + '">'
         + '<button id="efbRotateLeftBtn" type="button" class="efbRightDrawerBtn" title="Rotate left">⟲</button>'
@@ -2866,6 +2868,18 @@
           applySaMapZoomAction('ad');
         };
       }
+
+      const terrainBtn = document.getElementById('efbTerrainBtn');
+      if (terrainBtn) terrainBtn.onclick = function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        efbSaTerrainEnabled = !efbSaTerrainEnabled;
+        persistOneZeroPreference(efbSaTerrainStorageKey, efbSaTerrainEnabled);
+        terrainBtn.classList.toggle('active', efbSaTerrainEnabled);
+        terrainBtn.setAttribute('aria-pressed', efbSaTerrainEnabled ? 'true' : 'false');
+        terrainBtn.title = 'Terrain shading ' + (efbSaTerrainEnabled ? 'ON' : 'OFF');
+        tickEfbTerrain();
+      };
 
       const rotateLeftBtn = document.getElementById('efbRotateLeftBtn');
       if (rotateLeftBtn) rotateLeftBtn.onclick = function () {

@@ -6410,6 +6410,68 @@
       return fullText.substring(start, end).trim();
     }
 
+    function positionFlightPlanPopups() {
+      const viewport = document.getElementById('tabViewport');
+      const host = document.getElementById('tabBody');
+      if (!viewport || !host || selectedTab !== 'DTC') return;
+      const frame = viewport.getBoundingClientRect();
+      const left = Math.max(0, frame.left) + 4;
+      const top = Math.max(0, frame.top) + 4;
+      const right = Math.min(window.innerWidth, frame.right) - 4;
+      const bottom = Math.min(window.innerHeight, frame.bottom) - 4;
+      const width = Math.max(0, right - left);
+      const height = Math.max(0, bottom - top);
+
+      host.querySelectorAll('.fltPlanTimeCell.expanded > .fltPlanTimeCellEditor, .fltPlanNavEditHost.expanded > .fltPlanTimeCellEditor, .fltPlanStepCellWrap.open > .fltPlanRowActionPopup').forEach(function (popup) {
+        const anchor = popup.parentElement;
+        const rect = anchor.getBoundingClientRect();
+        const scrollContainer = anchor.closest('.fltPlanWpTableWrap');
+        const clip = scrollContainer ? scrollContainer.getBoundingClientRect() : frame;
+        const visible = width > 0 && height > 0 && rect.right > Math.max(left, clip.left)
+          && rect.left < Math.min(right, clip.right) && rect.bottom > Math.max(top, clip.top)
+          && rect.top < Math.min(bottom, clip.bottom);
+        popup.style.setProperty('--popup-max-width', width + 'px');
+        popup.style.setProperty('--popup-max-height', height + 'px');
+        popup.classList.add('viewportPositioned');
+        popup.style.visibility = visible ? 'visible' : 'hidden';
+        if (!visible) return;
+
+        const popupWidth = popup.offsetWidth;
+        const popupHeight = popup.offsetHeight;
+        let x = rect.left + (rect.width - popupWidth) / 2;
+        if (anchor.getAttribute('data-time-anchor') === 'TOT') x = rect.left - popupWidth - 4;
+        else if (popup.classList.contains('edgeLeft')) x = rect.left;
+        else if (popup.classList.contains('edgeRight')) x = rect.right - popupWidth;
+        else if (popup.classList.contains('fltPlanRowActionPopup')) x = rect.right + 8;
+        const y = rect.top + (rect.height - popupHeight) / 2;
+        popup.style.setProperty('--popup-x', Math.max(left, Math.min(x, right - popupWidth)) + 'px');
+        popup.style.setProperty('--popup-y', Math.max(top, Math.min(y, bottom - popupHeight)) + 'px');
+      });
+
+      host.querySelectorAll('.fltPlanBottomGrid > .expanded > .fltPlanInfoShell.expanded').forEach(function (popup) {
+        const anchor = popup.parentElement;
+        const rect = anchor.getBoundingClientRect();
+        if (!popup.classList.contains('viewportPositioned')) anchor.style.minHeight = rect.height + 'px';
+        const visible = width > 0 && height > 0 && rect.width > 0
+          && rect.right > left && rect.left < right && rect.bottom > top && rect.top < bottom;
+        popup.style.visibility = visible ? 'visible' : 'hidden';
+        if (!visible) return;
+
+        const scale = Math.min(1.5, width / rect.width);
+        popup.style.setProperty('--popup-base-width', rect.width + 'px');
+        popup.style.setProperty('--popup-max-height', (height / scale) + 'px');
+        popup.style.setProperty('--popup-scale', String(scale));
+        popup.classList.add('viewportPositioned');
+        const popupWidth = popup.offsetWidth * scale;
+        const popupHeight = popup.offsetHeight * scale;
+        const alignRight = anchor.classList.contains('fltPlanInfoCmdsWrap') || anchor.classList.contains('fltPlanInfoWxWrap');
+        const x = alignRight ? rect.right - popupWidth : rect.left;
+        const y = rect.top - 30;
+        popup.style.setProperty('--popup-x', Math.max(left, Math.min(x, right - popupWidth)) + 'px');
+        popup.style.setProperty('--popup-y', Math.max(top, Math.min(y, bottom - popupHeight)) + 'px');
+      });
+    }
+
     function syncNavlogHorizontalPanUi(selectionKey) {
       const host = document.getElementById('tabBody');
       if (!host) return;
@@ -6669,6 +6731,7 @@
         if (activeDtcSelection) {
           updateDtcRouteButtonUi(activeDtcSelection);
         }
+        positionFlightPlanPopups();
       } else if (selectedTab === 'EFB') {
         tabBody.className = 'content mainContent';
         const efbGate = getEfbModuleGateState(displayData);

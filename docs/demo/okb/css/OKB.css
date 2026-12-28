@@ -1994,12 +1994,12 @@ body.night-mode .fastOwnshipDataPanel {
 
 .overlayPanel.fltPlanOverlayPanel {
     width: 720px;
-    max-width: calc(100vw - 32px);
+    max-width: 100%;
 }
 
 #fltPlanSessionOverlay .overlayPanel.fltPlanOverlayPanel {
     width: 860px;
-    max-width: calc(100vw - 36px);
+    max-width: 100%;
 }
 
 .overlayPanel.fltPlanOverlayPanel .overlayTitleRow {
@@ -2060,15 +2060,18 @@ body.night-mode .fastOwnshipDataPanel {
 .overlayBackdropTop {
     align-items: flex-start;
     justify-content: flex-end;
-    padding-top: 76px;
+    padding-top: min(76px, 15vh);
     padding-left: 12px;
-    padding-right: 112px;
+    padding-right: min(112px, 20vw);
     padding-bottom: 12px;
 }
 
 .overlayPanel {
     width: 360px;
-    max-width: calc(100vw - 24px);
+    max-width: 100%;
+    max-height: 100%;
+    min-height: 0;
+    overflow: auto;
     border: 1px solid #62758a;
     border-radius: 14px;
     background: rgba(239, 245, 252, 0.92);
@@ -2147,7 +2150,7 @@ body.night-mode .fastOwnshipDataPanel {
 .helpOverlayBackdrop {
     align-items: stretch;
     justify-content: stretch;
-    padding: 186px 128px 110px 20px;
+    padding: clamp(12px, 12.57vh, 186px) clamp(12px, 12.2vw, 128px) clamp(12px, 7.43vh, 110px) 20px;
     background: transparent;
     backdrop-filter: none;
     pointer-events: none;
@@ -2155,9 +2158,10 @@ body.night-mode .fastOwnshipDataPanel {
 }
 
 .overlayPanel.helpOverlayPanel {
-    width: calc(100vw - 148px);
-    max-width: none;
-    height: calc(100vh - 296px);
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    overflow: hidden;
     margin: 0;
     border-radius: 12px;
     pointer-events: auto;
@@ -2406,6 +2410,26 @@ body.night-mode .fastOwnshipDataPanel {
     transform: translate(var(--editor-shift-x, -50%), -6px) scale(0.94);
     transform-origin: top center;
     transition: transform 520ms ease, opacity 460ms ease;
+}
+
+.fltPlanTimeCell.expanded .fltPlanTimeCellEditor:not(.viewportPositioned),
+.fltPlanNavEditHost.expanded .fltPlanTimeCellEditor:not(.viewportPositioned),
+.fltPlanStepCellWrap.open .fltPlanRowActionPopup:not(.viewportPositioned) {
+    visibility: hidden;
+}
+
+.fltPlanTimeCellEditor.viewportPositioned,
+.fltPlanRowActionPopup.viewportPositioned {
+    position: fixed;
+    left: var(--popup-x);
+    top: var(--popup-y);
+    width: max-content;
+    min-width: min(260px, var(--popup-max-width));
+    max-width: var(--popup-max-width);
+    max-height: var(--popup-max-height);
+    overflow: auto;
+    transform: none !important;
+    transition: opacity 460ms ease;
 }
 
 .fltPlanTimeCell.expanded .fltPlanTimeCellEditor {
@@ -2781,6 +2805,12 @@ body.night-mode .fastOwnshipDataPanel {
     transition: transform 560ms ease, opacity 500ms ease;
 }
 
+.fltPlanNavEditHost .fltPlanTimeCellEditor.viewportPositioned {
+    top: var(--popup-y);
+    min-width: min(244px, var(--popup-max-width));
+    transition: opacity 500ms ease;
+}
+
 .fltPlanNavEditHost.expanded .fltPlanMiniBtn {
     font-size: 14px;
     min-width: 28px;
@@ -2907,6 +2937,22 @@ body.night-mode .fastOwnshipDataPanel {
     transform-origin: top center;
     transition: transform 620ms ease, opacity 540ms ease, filter 320ms ease;
     will-change: transform, opacity;
+}
+
+.fltPlanInfoShell.expanded:not(.viewportPositioned) {
+    visibility: hidden;
+}
+
+.fltPlanInfoShell.viewportPositioned {
+    position: fixed;
+    left: var(--popup-x);
+    top: var(--popup-y);
+    width: var(--popup-base-width);
+    max-height: var(--popup-max-height);
+    overflow: auto;
+    transform: scale(var(--popup-scale)) !important;
+    transform-origin: top left !important;
+    transition: opacity 540ms ease, filter 320ms ease;
 }
 
 .fltPlanInfoFreqWrap .fltPlanInfoShell,

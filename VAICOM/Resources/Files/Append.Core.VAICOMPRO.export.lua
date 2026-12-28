@@ -347,8 +347,9 @@ vaicom.insert = {
             end
         end
 
+        local positionFresh = x ~= nil and y ~= nil and z ~= nil
         local cachedOwnship = self.probe and self.probe.lastOwnshipState or nil
-        if x == nil or y == nil or z == nil then
+        if not positionFresh then
             if type(cachedOwnship) == "table" then
                 x = tonumber(cachedOwnship.x)
                 y = tonumber(cachedOwnship.y)
@@ -383,6 +384,7 @@ vaicom.insert = {
             string.format("x=%.3f", x),
             string.format("y=%.3f", y),
             string.format("z=%.3f", z),
+            "position_fresh=" .. (positionFresh and "1" or "0"),
         }
 
         if hdg ~= nil then

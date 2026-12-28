@@ -1468,6 +1468,7 @@
     efbSaTrackUpEnabled = readEfbSaTrackUpEnabledPreference();
     efbSaAnchorMode = readEfbSaAnchorModePreference();
     efbSaUseFastOwnshipEnabled = readEfbSaUseFastOwnshipPreference();
+    efbSaTerrainEnabled = readOneZeroPreference(efbSaTerrainStorageKey, false);
     efbAdLandingEnabled = readEfbAdLandingEnabledPreference();
     applyEfbAdLandingUi();
     autoAtaRecSpdEnabled = readAutoAtaRecSpdEnabledPreference();
@@ -1506,12 +1507,15 @@
     registerCustomActionHandlers();
     window.addEventListener('resize', function () {
       applyCurrentTabKeywordsSplit();
+      positionFlightPlanPopups();
     });
+    document.addEventListener('scroll', positionFlightPlanPopups, true);
     configureOpenKneeboard();
     updateFastOwnshipToggleUi();
     updateFastAvBusToggleUi();
     tickEfbSaOwnshipCamera();
     pollEfbSaOwnshipFast();
+    window.setInterval(tickEfbTerrain, 1000);
     pollFastAvBus();
     updateFakeMissionControlsUi();
     tick();

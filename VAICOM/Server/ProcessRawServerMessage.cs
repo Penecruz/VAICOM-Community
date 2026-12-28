@@ -119,7 +119,8 @@ namespace VAICOM
                     {
                         AH64GeorgeState.GroundSpeed = groundSpeedKnotsOpt ?? 0;
                     }
-                    Extensions.Kneeboard.OpenKneeboardBridge.UpdateFastOwnship(x, y, z, headingOpt, groundSpeedKnotsOpt, wowState);
+                    bool positionFresh = values.ContainsKey("position_fresh") && values["position_fresh"] == "1";
+                    Extensions.Kneeboard.OpenKneeboardBridge.UpdateFastOwnship(x, y, z, headingOpt, groundSpeedKnotsOpt, wowState, positionFresh);
 
                     
                     // Parse avbus from the same message when present so fuel data is not dropped (hopefully!)

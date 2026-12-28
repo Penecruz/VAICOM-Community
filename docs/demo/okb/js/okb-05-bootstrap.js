@@ -1317,7 +1317,9 @@
     registerCustomActionHandlers();
     window.addEventListener('resize', function () {
       applyCurrentTabKeywordsSplit();
+      positionFlightPlanPopups();
     });
+    document.addEventListener('scroll', positionFlightPlanPopups, true);
     configureOpenKneeboard();
     updateFastOwnshipToggleUi();
     updateFastAvBusToggleUi();

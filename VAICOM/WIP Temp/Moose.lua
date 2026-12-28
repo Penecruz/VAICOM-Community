@@ -124755,6 +124755,9 @@ end
 --    * [F/A-18C Hornet Lot 20](https://forums.eagle.ru/forumdisplay.php?f=557) (Player & AI)
 --    * [F-14A/B Tomcat](https://forums.eagle.ru/forumdisplay.php?f=395) (Player & AI)
 --    * [A-4E Skyhawk Community Mod](https://forums.eagle.ru/showthread.php?t=224989) (Player & AI)
+--    * F-8E Crusader (mod) (Player & AI): provisional A-4E profile and easy-comms handling.
+--      AircraftCarrier.F8E uses the internal DCS type name "F-8E-Crusader".
+--      AoA thresholds/conversion and wire correction require live calibration for the F-8E.
 --    * [AV-8B N/A Harrier](https://forums.eagle.ru/forumdisplay.php?f=555) (Player & AI)
 --    * [T-45C Goshawk](https://forum.dcs.world/topic/203816-vnao-t-45-goshawk/) (VNAO mod) (Player & AI)
 --    * [FE/A-18E/F/G Superhornet](https://forum.dcs.world/topic/316971-cjs-super-hornet-community-mod-v20-official-thread/) (CJS mod) (Player & AI)
@@ -125982,6 +125985,7 @@ AIRBOSS = {
 -- @type AIRBOSS.AircraftCarrier
 -- @field #string AV8B AV-8B Night Harrier. Works only with the HMS Hermes, HMS Invincible, USS Tarawa, USS America, and Juan Carlos I.
 -- @field #string A4EC A-4E Community mod.
+-- @field #string F8E F-8E-Crusader mod. Uses the provisional A-4E profile.
 -- @field #string HORNET F/A-18C Lot 20 Hornet by Eagle Dynamics.
 -- @field #string F14A F-14A by Heatblur.
 -- @field #string F14B F-14B by Heatblur.
@@ -126001,6 +126005,7 @@ AIRBOSS.AircraftCarrier={
   AV8B="AV8BNA",
   HORNET="FA-18C_hornet",
   A4EC="A-4E-C",
+  F8E="F-8E-Crusader",
   F14A="F-14A-135-GR",
   F14B="F-14B",
   F14A_AI="F-14A",
@@ -130179,7 +130184,8 @@ function AIRBOSS:_GetAircraftAoA( playerData )
                 or playerData.actype == AIRBOSS.AircraftCarrier.RHINOF
                 or playerData.actype == AIRBOSS.AircraftCarrier.GROWLER
   local goshawk = playerData.actype == AIRBOSS.AircraftCarrier.T45C
-  local skyhawk = playerData.actype == AIRBOSS.AircraftCarrier.A4EC
+  -- F-8E initially shares the A-4E profile pending Crusader calibration.
+  local skyhawk = playerData.actype == AIRBOSS.AircraftCarrier.A4EC or playerData.actype == AIRBOSS.AircraftCarrier.F8E
   local harrier = playerData.actype == AIRBOSS.AircraftCarrier.AV8B
   local tomcat  = playerData.actype == AIRBOSS.AircraftCarrier.F14A or playerData.actype == AIRBOSS.AircraftCarrier.F14B
   local corsair = playerData.actype == AIRBOSS.AircraftCarrier.CORSAIR or playerData.actype == AIRBOSS.AircraftCarrier.CORSAIR_CW
@@ -130274,13 +130280,13 @@ function AIRBOSS:_AoAUnit2Deg( playerData, aoaunits )
     -- AoA=15 Units <==> AoA=10.359 degrees.
     degrees = 0.918 * aoaunits - 3.411
 
-  elseif playerData.actype == AIRBOSS.AircraftCarrier.A4EC then
+  elseif playerData.actype == AIRBOSS.AircraftCarrier.A4EC or playerData.actype == AIRBOSS.AircraftCarrier.F8E then
 
     ----------
     -- A-4E --
     ----------
 
-    -- A-4E-C source code suggests a simple factor of 1/2 for conversion.
+    -- A-4E-C uses a factor of 1/2; provisionally reused for the F-8E.
     degrees = 0.5 * aoaunits
 
   end
@@ -130316,13 +130322,13 @@ function AIRBOSS:_AoADeg2Units( playerData, degrees )
     -- AoA=15 Units <==> AoA=10.359 degrees.
     aoaunits = 1.089 * degrees + 3.715
 
-  elseif playerData.actype == AIRBOSS.AircraftCarrier.A4EC then
+  elseif playerData.actype == AIRBOSS.AircraftCarrier.A4EC or playerData.actype == AIRBOSS.AircraftCarrier.F8E then
 
     ----------
     -- A-4E --
     ----------
 
-    -- A-4E source code suggests a simple factor of two as conversion.
+    -- A-4E uses a factor of two; provisionally reused for the F-8E.
     aoaunits = 2 * degrees
 
   end
@@ -130348,7 +130354,7 @@ function AIRBOSS:_GetAircraftParameters( playerData, step )
                  or playerData.actype == AIRBOSS.AircraftCarrier.RHINOE
                  or playerData.actype == AIRBOSS.AircraftCarrier.RHINOF
                  or playerData.actype == AIRBOSS.AircraftCarrier.GROWLER
-  local skyhawk = playerData.actype == AIRBOSS.AircraftCarrier.A4EC
+  local skyhawk = playerData.actype == AIRBOSS.AircraftCarrier.A4EC or playerData.actype == AIRBOSS.AircraftCarrier.F8E
   local tomcat = playerData.actype == AIRBOSS.AircraftCarrier.F14A or playerData.actype == AIRBOSS.AircraftCarrier.F14B
   local harrier = playerData.actype == AIRBOSS.AircraftCarrier.AV8B
   local goshawk = playerData.actype == AIRBOSS.AircraftCarrier.T45C
@@ -135487,8 +135493,8 @@ function AIRBOSS:_Trapped( playerData )
     elseif playerData.actype == AIRBOSS.AircraftCarrier.F14A or playerData.actype == AIRBOSS.AircraftCarrier.F14B then
       -- TODO: Check Tomcat.
       dcorr = 100
-    elseif playerData.actype == AIRBOSS.AircraftCarrier.A4EC then
-      -- A-4E gets slowed down much faster the the F/A-18C!
+    elseif playerData.actype == AIRBOSS.AircraftCarrier.A4EC or playerData.actype == AIRBOSS.AircraftCarrier.F8E then
+      -- A-4E stopping correction; provisionally reused for the F-8E.
       dcorr = 56
     elseif playerData.actype == AIRBOSS.AircraftCarrier.T45C then
       -- T-45 also gets slowed down much faster the the F/A-18C.
@@ -139762,6 +139768,8 @@ function AIRBOSS:_GetACNickname( actype )
   local nickname = "unknown"
   if actype == AIRBOSS.AircraftCarrier.A4EC then
     nickname = "Skyhawk"
+  elseif actype == AIRBOSS.AircraftCarrier.F8E then
+    nickname = "Crusader"
   elseif actype == AIRBOSS.AircraftCarrier.T45C then
     nickname = "Goshawk"
   elseif actype == AIRBOSS.AircraftCarrier.AV8B then
@@ -140597,8 +140605,9 @@ function AIRBOSS:Broadcast( radio, call, loud )
       for _, _player in pairs( self.players ) do
         local playerData = _player -- #AIRBOSS.PlayerData
 
-        -- Message to all players in CCA that have subtites on.
-        if playerData.unit:IsInZone( self.zoneCCA ) and playerData.actype ~= AIRBOSS.AircraftCarrier.A4EC then
+        -- Easy-comms aircraft receive subtitles through Sound2Player instead.
+        if playerData.unit:IsInZone( self.zoneCCA ) and playerData.actype ~= AIRBOSS.AircraftCarrier.A4EC
+          and playerData.actype ~= AIRBOSS.AircraftCarrier.F8E then
 
           -- Only to players with subtitle on or if noise is played.
           if playerData.subtitles or self:_NeedsSubtitle( call ) then
@@ -140622,12 +140631,13 @@ function AIRBOSS:Broadcast( radio, call, loud )
   -- Easy Comms --
   ----------------
 
-  -- Workaround for the community A-4E-C as long as their radios are not functioning properly.
+  -- Community aircraft use direct player audio rather than relying on mod radios.
   for _, _player in pairs( self.players ) do
     local playerData = _player -- #AIRBOSS.PlayerData
 
-    -- Easy comms if globally activated but definitly for all player in the community A-4E.
-    if self.usersoundradio or playerData.actype == AIRBOSS.AircraftCarrier.A4EC then
+    -- Easy comms if globally activated, or for the A-4E-C and F-8E mods.
+    if self.usersoundradio or playerData.actype == AIRBOSS.AircraftCarrier.A4EC
+      or playerData.actype == AIRBOSS.AircraftCarrier.F8E then
 
       -- Messages to marshal to everyone. Messages on LSO radio only to those in the pattern.
       if radio.alias == "MARSHAL" or (radio.alias == "LSO" and self:_InQueue( self.Qpattern, playerData.group )) then

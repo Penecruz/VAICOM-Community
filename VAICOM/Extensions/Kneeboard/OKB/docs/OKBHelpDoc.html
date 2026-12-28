@@ -158,7 +158,7 @@
 
     <section id="global" class="tab">
       <h2>Global Controls</h2>
-      <p>These controls are available from floating icon bars and impact all or multiple tabs.</p>
+      <p>These controls are available from floating icon bars and impact all or multiple tabs. Overlays fit within the window and can be scrolled when their contents exceed the available space.</p>
       <p>On the VAICOM PTT display and overlay, VKB flashes while the dashboard host waits for a client and stays steady while a client is active. LAN flashes when Allow LAN Access is enabled and stays steady while a remote dashboard is polling; it returns to flashing shortly after polling stops. LAN indicates the setting is enabled, not that the host or firewall is reachable.</p>
       <div class="controls">
         <h3>Bottom Quick Bar</h3>
@@ -332,7 +332,7 @@
           <div class="helpImageCaption">Figure 1. FLT PLN Page Selection and Postflight.</div>
           <ul>
               <li>Mission-time and timing-centric readout panel. Can be clicked to mark current time and update mission clock context.</li>
-              <li>TOT can be edited to provide updated timing information and recommended speed schedule.</li>
+              <li>TOT can be edited to provide updated timing information and recommended speed schedule. Timing, NAVLOG, waypoint action and expanded information panels reposition within the visible FLT PLN area when opened, scrolled or resized.</li>
               <li>Used to mark ATAs at route checkpoints against mission clock context.</li>
               <li>Supports quick verification of ahead and behind timings at route checkpoints.</li>
               <li>Buttons for page navigation, DTC Route selection and postflight actions. See below for related information and usage.</li>
@@ -743,6 +743,7 @@
                 <div class="iconLegendItem"><svg class="helpIconSvg" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,8 46,46 32,38 18,46" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" /><line x1="32" y1="18" x2="32" y2="40" stroke="currentColor" stroke-width="3" /></svg><span>Track-up/North Up Toggle</span></div>
                 <div class="iconLegendItem"><svg class="helpIconSvg" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="10" width="44" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="3" /><line x1="32" y1="16" x2="32" y2="48" stroke="currentColor" stroke-width="3" /><line x1="16" y1="32" x2="48" y2="32" stroke="currentColor" stroke-width="3" /><circle cx="32" cy="32" r="3.2" fill="currentColor" /></svg><span>Anchor center</span></div>
                 <div class="iconLegendItem"><svg class="helpIconSvg" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="10" width="44" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="3" /><line x1="16" y1="32" x2="48" y2="32" stroke="currentColor" stroke-width="2.3" opacity="0.55" /><line x1="16" y1="42" x2="48" y2="42" stroke="currentColor" stroke-width="3" /><circle cx="32" cy="42" r="3.2" fill="currentColor" /></svg><span>Anchor lower-third</span></div>
+                <div class="iconLegendItem"><svg class="helpIconSvg" viewBox="0 0 64 64" aria-hidden="true"><path d="M5 51 24 18 34 35 41 24 59 51Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" /><path d="M12 56h40" stroke="currentColor" stroke-width="4" /></svg><span>TERR terrain shading toggle</span></div>
             </div>
 
             <h3>Moving Map Layers Drawer</h3>
@@ -798,8 +799,18 @@
                 <li><strong>Map zoom controls</strong>: The same right-rail zoom controls apply in SA Map mode.</li>
                 <li><strong>Mode-specific right rail</strong>: Rotation tools are chart-mode controls and are replaced by AD quick zoom in SA Map mode.</li>
                 <li><strong>AD quick zoom</strong>: In SA Map mode, the right-rail AD control replaces chart rotation tools. First press zooms to aerodrome/taxi detail near ownship. Second press restores the pre-AD zoom level while preserving follow behavior.</li>
+                <li><strong>TERR</strong>: The mountain icon below AD toggles terrain shading. See Terrain Shading (TERR) below for colors, availability, and limitations.</li>
                 <li><strong>MORA</strong>: The SA Map top-left now shows MORA (Minimum Off Route Altitude) as digits. It scans highest terrain within 40 NM of ownship, applies +1000 ft (+2000 ft if terrain is above 5000 ft), rounds up to nearest 100 ft, and shows hundreds shorthand (for example <code>7600 ft</code> as <code>76</code>). If unavailable it shows <code>--</code>.</li>
                 <li><strong>TOT Transit cueing</strong>: When Auto ATA captures a waypoint transit, the waypoint symbol is highlighted/pulsed and the EFB top-center 3-digit recommended SPD balloon flashes.</li>
+            </ul>
+
+            <h3>Terrain Shading (TERR)</h3>
+            <ul>
+                <li><strong>Control</strong>: Select the mountain icon on the Moving Map right rail below AD to toggle TERR. It defaults OFF and the setting is remembered between sessions.</li>
+                <li><strong>Colors</strong>: Red hatching marks sampled terrain at or above ownship altitude. Yellow hatching marks terrain below ownship and within 1,000 ft; terrain more than 1,000 ft below is transparent. Hatching refreshes as the map zoom changes.</li>
+                <li><strong>Range</strong>: Shading is hidden when the distance from the map center to its top edge exceeds 40 NM and returns when zoomed back in. Some wide views may require further zooming in.</li>
+                <li><strong>Position</strong>: A connected module and fresh ownship position and altitude are required. If these are unavailable, the map shows <strong>TERR not available</strong>; update the VAICOM DCS export scripts if fresh altitude is unavailable.</li>
+                <li><strong>Coverage and limitations</strong>: TERR uses cached DEM data. Missing coverage remains unshaded without a notice. The sampled real-world terrain is approximate, may differ from DCS terrain, and can omit peaks and obstacles. It is not a terrain warning or clearance system.</li>
             </ul>
 
             <h3>Chart Mode vs Moving Map Right Rail</h3>
