@@ -1,4 +1,5 @@
 ﻿-- VAICOM experimental transport pipe without the need for hooking at export.lua
+-- Thanks to the guys @SRS for the idea of bypassing the export.lua hook and using the GameGUI transport directly.
 local function report(message)
     log.write("VAICOM", log.ERROR, "GameGUI transport: " .. tostring(message))
 end

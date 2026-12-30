@@ -146,7 +146,7 @@ namespace VAICOM
                         string script = Path.Combine(scripts, "VAICOMPRO", "VAICOMPRO.export.lua");
                         if (!File.Exists(script)) continue;
                         if (enabled && (!File.Exists(Path.Combine(scripts, "Hooks", GameGuiHookFile)) ||
-                            !File.ReadAllText(script).Contains("-- VAICOM TRANSPORT V1")))
+                            !File.ReadAllText(script).Contains("-- VAICOM GameGUI TRANSPORT Hook V1")))
                             throw new InvalidOperationException("The transport files for " + profile + " are missing or outdated. Restart VAICOM to install them, or update the exported files manually.");
                         installed = true;
                     }
