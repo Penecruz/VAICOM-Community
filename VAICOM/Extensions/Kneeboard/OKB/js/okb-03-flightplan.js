@@ -254,6 +254,7 @@
     }
 
     function lockStartPositionForSelection(selected, data) {
+      if (retroModeEnabled) return;
       const state = getFlightPlanPlanState(selected);
       const server = (data && data.Server) || {};
       const simActive = !!(fakeMissionEnabled && fakeMissionState);
@@ -497,6 +498,7 @@
     }
 
     function getOwnshipNorthEast() {
+      if (retroModeEnabled) return { north: NaN, east: NaN };
       if (fakeMissionEnabled && fakeMissionState) {
         return { north: Number(fakeMissionState.playerX), east: Number(fakeMissionState.playerY) };
       }
@@ -511,7 +513,7 @@
     }
       // WIP auto takeoff logging incomplete, but this is the best we can do for now until we have a better ownship data source.
     function updateAutoTakeoffCaptureFromFastOwnship(data) {
-      if (!autoAtaRecSpdEnabled) return;
+      if (retroModeEnabled || !autoAtaRecSpdEnabled) return;
       if (fakeMissionEnabled) return;
       if (!efbSaUseFastOwnshipEnabled) return;
 
@@ -565,6 +567,7 @@
     }
 
     function updateTotOverflyCapture(selected, rows) {
+      if (retroModeEnabled) return;
       const list = Array.isArray(rows) ? rows : [];
       if (!list.length) return;
 
@@ -997,6 +1000,7 @@
       delete fltPlanMapViewBySelection[key];
       delete fltPlanMapBackgroundEnabledBySelection[key];
       delete fltPlanOpenFreeMapViewBySelection[key];
+      if (normalMapViewsBeforeRetro) delete normalMapViewsBeforeRetro[key];
       delete fltPlanMapSelectedAssetKeyBySelection[key];
       delete openFreeMapContainerIdBySelectionKey[key];
       if (!fakeMissionEnabled) {
@@ -1337,7 +1341,12 @@
       const map = item.map;
       const host = item.host;
       const features = Array.isArray(payload && payload.features) ? payload.features : [];
-      const orderedFeatures = features.slice().sort(function (a, b) {
+      const orderedFeatures = features.filter(function (feature) {
+        if (!retroModeEnabled) return true;
+        const properties = (feature && feature.properties) || {};
+        return properties.kind !== 'player' && (properties.group !== 'asset' || properties.kind === 'airfield')
+          && String(properties.kind || '').indexOf('jtac') !== 0 && String(properties.kind || '').indexOf('history-track') !== 0;
+      }).sort(function (a, b) {
         const ap = ((a || {}).properties || {});
         const bp = ((b || {}).properties || {});
         const ak = String(ap.kind || '').toLowerCase();
@@ -1398,7 +1407,7 @@
       const renderLayer = makeNode('g');
       overlaySvg = renderLayer;
 
-      try {
+      if (!retroModeEnabled) try {
         const moraRaw = String(efbSaMoraCode || '--').trim();
         const moraCode = moraRaw || '--';
         const isNight = !!nightModeEnabled;
@@ -1649,7 +1658,7 @@
             pl.setAttribute('stroke', String((props && props.stroke) || '#3d566e'));
             pl.setAttribute('stroke-width', String(Number((props && props.lineWidth) || 2.2) * 1.2));
             if (props && props.dashed) pl.setAttribute('stroke-dasharray', '8 6');
-            pl.setAttribute('stroke-opacity', '0.92');
+            pl.setAttribute('stroke-opacity', String(isFinite(Number(props.opacity)) ? Number(props.opacity) : 0.92));
             pl.style.pointerEvents = 'none';
             overlaySvg.appendChild(pl);
           }
@@ -1689,6 +1698,7 @@
             : (function () {
               const fill = String((props && props.fill) || '#3a6ea5');
               const stroke = String((props && props.stroke) || '#244766');
+              if (kind === 'bullseye-grid-label') return makeNode('g');
               if (kind === 'destination') {
                 const d = makeNode('polygon');
                 const p1 = p.x.toFixed(1) + ',' + (p.y - 7).toFixed(1);
@@ -2350,6 +2360,15 @@
             text.setAttribute('fill', labelFill);
             text.setAttribute('stroke', '#ffffff');
             text.setAttribute('stroke-width', useScaledLabel ? '1.0' : '0.6');
+            if (kind === 'bullseye-grid-label') {
+              const center = props.outwardFrom ? map.project(props.outwardFrom) : null;
+              const offset = getBullseyeGridLabelOffset(p, center);
+              text.setAttribute('x', (p.x + offset.x).toFixed(1));
+              text.setAttribute('y', (p.y + offset.y).toFixed(1));
+              text.setAttribute('text-anchor', 'middle');
+              text.setAttribute('dominant-baseline', 'central');
+              text.setAttribute('font-size', String(props.fontSize));
+            }
             text.style.pointerEvents = 'none';
             text.textContent = label;
             overlaySvg.appendChild(text);
@@ -3031,7 +3050,7 @@
 
     function tickEfbTerrain() {
       const active = selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) === 'sa-map';
-      if (!efbSaTerrainEnabled || !active) {
+      if (retroModeEnabled || !efbSaTerrainEnabled || !active) {
         if (efbTerrain.item || efbTerrain.request) clearEfbTerrain();
         setEfbTerrainStatus('');
         return;
@@ -3239,8 +3258,10 @@
 
       const map = item.map;
       const mode = String(action || '').toLowerCase();
+      if (retroModeEnabled && mode === 'ad') return false;
 
       function resolveOwnshipLonLat() {
+        if (retroModeEnabled) return null;
         try {
           const payload = item.payload || {};
           const features = Array.isArray(payload.features) ? payload.features : [];
@@ -3314,6 +3335,11 @@
           map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], { padding: 36, duration: 0, maxZoom: 11 });
           return true;
         }
+        const payload = item.payload || {};
+        if (isFinite(Number(payload.centerLon)) && isFinite(Number(payload.centerLat))) {
+          map.jumpTo({ center: [Number(payload.centerLon), Number(payload.centerLat)], zoom: 6, bearing: 0 });
+          return true;
+        }
       }
       if (mode === 'ad') {
         const state = getOpenFreeMapViewBySelection(selected);
@@ -3368,6 +3394,7 @@
     }
 
     function handleOpenFreeMapCenterOwnship(selected, data) {
+      if (retroModeEnabled) return false;
       const key = getFlightPlanEtaStartKey(selected);
       if (!key) return false;
       const containerId = String(openFreeMapContainerIdBySelectionKey[key] || '');
@@ -3443,6 +3470,7 @@
     }
 
     function applyOpenFreeMapOwnshipCamera(selected, data) {
+      if (retroModeEnabled) return false;
       const key = getFlightPlanEtaStartKey(selected);
       if (!key || !efbSaFollowOwnshipEnabled || !getEfbModuleGateState(data || latestData).allowed) return false;
 
@@ -3780,7 +3808,7 @@
 
             map.on('load', function () {
               renderOpenFreeMapOverlay(item, item.payload);
-              if (!hasStoredView && bounds && bounds.length === 4 && (!efbSaFollowOwnshipEnabled || !getEfbModuleGateState(latestData).allowed)) {
+              if (!hasStoredView && bounds && bounds.length === 4 && (retroModeEnabled || !efbSaFollowOwnshipEnabled || !getEfbModuleGateState(latestData).allowed)) {
                 map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], { padding: 36, duration: 0, maxZoom: 11 });
               }
               if (selectedKey && selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) === 'sa-map') {
@@ -3822,6 +3850,7 @@
             });
 
             function suppressFollowByUserInput(delayMs) {
+              if (retroModeEnabled) return;
               const k = getFlightPlanEtaStartKey(selectedKey);
               if (!k) return;
               if (!efbSaFollowOwnshipEnabled) return;
@@ -3928,6 +3957,7 @@
     }
 
     function getPlayerMapPoint(data) {
+      if (retroModeEnabled) return null;
       const fastOwnship = getFastOwnshipMapPoint(0);
       if (fastOwnship) return fastOwnship;
 
@@ -3946,7 +3976,7 @@
     }
 
     function getFastOwnshipMapPoint(maxAgeMs) {
-      if (fakeMissionEnabled) return null;
+      if (retroModeEnabled || fakeMissionEnabled) return null;
       if (!efbSaUseFastOwnshipEnabled) return null;
       if (!efbSaOwnshipFast || efbSaOwnshipFast.hasPosition !== true) return null;
       const fastX = Number(efbSaOwnshipFast.posX);
@@ -3967,6 +3997,7 @@
     }
 
     function applyFastOwnshipToSaMap(selected, data) {
+      if (retroModeEnabled) return false;
       const key = getFlightPlanEtaStartKey(selected);
       if (!key) return false;
       let containerId = String(openFreeMapContainerIdBySelectionKey[key] || '');
@@ -4138,6 +4169,7 @@
     }
 
     function maybeCaptureEfbSaHistoryTrackSample(selected, data) {
+      if (retroModeEnabled) return;
       const model = data || latestData || {};
       const ownship = getPlayerMapPoint(model);
       if (!ownship) return;
@@ -4176,6 +4208,8 @@
     function pollEfbSaOwnshipFast() {
       if (efbSaOwnshipPollTickerId) return;
       efbSaOwnshipPollTickerId = window.setInterval(function () {
+        if (retroModeEnabled) return;
+        const generation = retroModeGeneration;
         const isSaMapTabActive = selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) === 'sa-map';
         const wantsBackgroundHistoryCapture = efbSaShowHistoryTrack === true && efbSaUseFastOwnshipEnabled === true;
         if (!isSaMapTabActive && !wantsBackgroundHistoryCapture) return;
@@ -4190,7 +4224,7 @@
             return res.json();
           })
           .then(function (payload) {
-            if (!payload || payload.hasPosition !== true) return;
+            if (retroModeEnabled || generation !== retroModeGeneration || !payload || payload.hasPosition !== true) return;
             const posX = Number(payload.posX);
             const posY = Number(payload.posY);
             if (!isFinite(posX) || !isFinite(posY)) return;
@@ -4332,7 +4366,7 @@
     }
 
     function formatMapBraReadout(data, selectedAsset, bullseyePoint) {
-      if (!selectedAsset) return 'Click a D-Link target to show BRA and B/E readout.';
+      if (!selectedAsset) return retroModeEnabled ? '' : 'Click a D-Link target to show BRA and B/E readout.';
 
       const ownship = getPlayerMapPoint(data);
       const target = {
@@ -6376,6 +6410,7 @@
     }
 
     function getFlightPlanStartRow(server, selected) {
+      if (retroModeEnabled) return null;
       const s = server || {};
       const key = getFlightPlanEtaStartKey(selected);
       const state = getFlightPlanPlanState(key);

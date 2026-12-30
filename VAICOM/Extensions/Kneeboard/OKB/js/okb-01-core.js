@@ -116,6 +116,96 @@
     const autoBrowseStorageKey = 'vaicom.okb.autoBrowse';
     const nightModeStorageKey = 'vaicom.okb.nightMode';
     const autoNightModeStorageKey = 'vaicom.okb.autoNightMode';
+    const retroModeStorageKey = 'vaicom.okb.retroMode';
+    const bullseyeGridStorageKey = 'vaicom.okb.bullseyeGrid';
+    let retroModeEnabled = false;
+    let efbSaBullseyeGridRangeNm = 0; // 0 = off, otherwise 60 or 120
+    const bullseyeGridAnchorStorageKey = 'vaicom.okb.bullseyeGridAnchor';
+    let efbSaBullseyeGridAnchorId = ''; // user waypoint id, empty = mission bullseye
+    let retroModeGeneration = 0;
+    let normalMapViewsBeforeRetro = null;
+
+    function applyBullseyeGridUi() {
+      const button = document.querySelector('[data-efb-sa-layer="bullseye-grid"]');
+      if (!button) return;
+      const info = getEfbSaMapTheatreInfo(latestData);
+      const anchor = resolveBullseyeGridAnchor(info.theatre, efbSaBullseyeGridAnchorId);
+      const available = !info.unknownRoute && (!!anchor || !!getMissionBullseyePoint(latestData));
+      button.disabled = !available;
+      button.classList.toggle('bullseyeUnavailable', !available);
+      const scale = getBullseyeGridScale(latestData);
+      const unit = scale.metric ? 'KM' : 'NM';
+      const shownRange = available ? scale.range : 0;
+      button.classList.toggle('active', shownRange > 0);
+      button.setAttribute('aria-disabled', String(!available));
+      button.setAttribute('aria-pressed', String(shownRange > 0));
+      if (shownRange) button.setAttribute('data-grid-range', String(shownRange));
+      else button.removeAttribute('data-grid-range');
+      button.title = available ? ('Bullseye grid ' + (shownRange ? shownRange + ' ' + unit : 'OFF') + (anchor ? ' @ ' + anchor.name : '') + ' - TRUE / ' + unit) : 'Own-coalition mission bullseye or map theater unavailable';
+    }
+
+    function applyRetroModeUi() {
+      applyBullseyeGridUi();
+      const setting = document.getElementById('overlayRetroMode');
+      if (setting) setting.checked = retroModeEnabled;
+      const selector = '#efbCenterOwnshipBtn, #efbSavedHistoryTracksBtn, #efbSaFollowBtn, #efbSaTrackUpBtn, #efbSaAnchorBtn, #efbAutoAirportBtn, #efbQuickAdZoomBtn, #efbTerrainBtn, #fastOwnshipToggleBtn, #dlinkOn, #overlayDlinkOn, #overlayEfbAdLanding, #overlayAutoAtaRecSpd, [data-efb-sa-layer="dlink"], [data-efb-sa-layer="jtac"], [data-efb-sa-layer="history-track"], [data-efb-sa-layer="sam-threats"]';
+      document.querySelectorAll(selector).forEach(function (control) {
+        control.disabled = retroModeEnabled;
+        control.classList.toggle('retroUnavailable', retroModeEnabled);
+        control.setAttribute('aria-disabled', String(retroModeEnabled));
+        if (retroModeEnabled) {
+          if (!control.hasAttribute('data-retro-title')) control.setAttribute('data-retro-title', control.title || '');
+          control.title = 'Unavailable in Retro mode';
+          control.classList.remove('active');
+        } else if (control.hasAttribute('data-retro-title')) {
+          control.title = control.getAttribute('data-retro-title');
+          control.removeAttribute('data-retro-title');
+        }
+      });
+    }
+
+    function setRetroMode(value) {
+      const enabled = !!value;
+      if (enabled === retroModeEnabled) return;
+      if (enabled) normalMapViewsBeforeRetro = fltPlanOpenFreeMapViewBySelection;
+      retroModeEnabled = enabled;
+      retroModeGeneration++;
+      persistOneZeroPreference(retroModeStorageKey, retroModeEnabled);
+      clearEfbTerrain();
+      efbSaMoraCode = '--';
+      efbSaMoraFeet = NaN;
+      efbSaMoraLastRequestUtcMs = 0;
+      autoAtaRecPulseUntilUtc = 0;
+      autoAtaWaypointPulseUntilByKey = {};
+      Object.keys(autoTakeoffBySelection).forEach(function (key) { autoTakeoffBySelection[key].wasWowOn = false; });
+      efbAdLandingAssistState.seenAirborne = false;
+      efbAdLandingAssistState.triggeredThisWowOn = false;
+      efbSaHistoryTrackLastSampleBySelection = {};
+      efbSaOwnshipFast.hasPosition = false;
+      efbSaOwnshipFast.hasWow = false;
+      efbSaOwnshipFast.hasGroundSpeed = false;
+      efbSaOwnshipFast.terrainAltitudeFresh = false;
+      efbSaFollowSuppressUntilBySelection = {};
+      closeEfbDrawer();
+      disposeOpenFreeMapInstances();
+      if (retroModeEnabled) {
+        fltPlanOpenFreeMapViewBySelection = {};
+      } else if (normalMapViewsBeforeRetro) {
+        fltPlanOpenFreeMapViewBySelection = normalMapViewsBeforeRetro;
+        normalMapViewsBeforeRetro = null;
+      }
+      Object.keys(fltPlanPlanStateBySelection).forEach(function (key) {
+        const state = fltPlanPlanStateBySelection[key];
+        state.lastOwnshipPos = null;
+        state.autoAtaLastOwnshipPos = null;
+      });
+      updateFastOwnshipToggleUi();
+      efbUiDirty = true;
+      applyAutoAtaRecPulseUi();
+      applyRetroModeUi();
+      if (latestData) render(latestData);
+    }
+
     const dlinkOnStorageKey = 'vaicom.okb.dlinkOn';
     const contentFontSizeStorageKey = 'vaicom.okb.contentFontSize';
     const navlogAltDisplayModeStorageKey = 'vaicom.okb.navlogAltDisplayMode';
@@ -757,7 +847,7 @@
     }
 
     function maybeApplyEfbAdLandingAssist() {
-      if (!efbAdLandingEnabled || selectedTab !== 'EFB') return;
+      if (retroModeEnabled || !efbAdLandingEnabled || selectedTab !== 'EFB') return;
 
       const hasWow = !!(efbSaOwnshipFast && efbSaOwnshipFast.hasWow);
       const wow = Number(efbSaOwnshipFast && efbSaOwnshipFast.wow);
@@ -923,7 +1013,7 @@
       const ageMs = Date.now() - Number(efbSaOwnshipFast && efbSaOwnshipFast.updatedUtcMs || 0);
       const ageText = isFinite(ageMs) && ageMs >= 0 ? ('AGE ' + String((ageMs / 1000).toFixed(1)) + 's') : 'AGE n/a';
       const srcText = efbSaUseFastOwnshipEnabled ? 'SRC FAST' : 'SRC SERVER';
-      const showFastOwnshipButton = hasFast && selectedTab === 'EFB';
+      const showFastOwnshipButton = !retroModeEnabled && hasFast && selectedTab === 'EFB';
       btn.className = showFastOwnshipButton
         ? ('fltPlanQuickBtn fastOwnshipBtn' + (efbSaUseFastOwnshipEnabled ? '' : ' off'))
         : 'fltPlanQuickBtn fastOwnshipBtn hidden';
@@ -934,7 +1024,7 @@
         : 'Waiting for fast ownship stream...';
 
       if (panel) {
-        const shouldShowPanel = efbFastOwnshipDebugPanelVisible && hasFast && selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) === 'sa-map';
+        const shouldShowPanel = !retroModeEnabled && efbFastOwnshipDebugPanelVisible && hasFast && selectedTab === 'EFB' && normalizeEfbViewerMode(efbViewerMode) === 'sa-map';
         panel.className = shouldShowPanel ? 'fastOwnshipDataPanel' : 'fastOwnshipDataPanel hidden';
         if (shouldShowPanel) {
           panel.innerHTML = [
@@ -1676,6 +1766,7 @@
     }
 
     function parseAwacsSamThreatMapPoints(data) {
+      if (retroModeEnabled) return [];
       const model = data || latestData || {};
       const unitRows = getMergedList(model && model.Units, 'AWACS');
       const detailRows = getMergedList(model && model.UnitDetails, 'AWACS');

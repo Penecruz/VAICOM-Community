@@ -464,6 +464,8 @@
     }
 
     async function prefetchEfbSaOwnshipDem(theatre, lat, lon) {
+      if (retroModeEnabled) return null;
+      const generation = retroModeGeneration;
       const latNum = Number(lat);
       const lonNum = Number(lon);
       if (!isFinite(latNum) || !isFinite(lonNum)) return null;
@@ -488,6 +490,7 @@
       const now = Date.now();
       let warmedAny = false;
       for (let i = 0; i < tileIds.length; i++) {
+        if (retroModeEnabled || generation !== retroModeGeneration) return null;
         const tileId = tileIds[i];
         const tileKey = buildEfbSaDemTileKeyById(theatreToken, tileId);
         if (!tileKey) continue;
@@ -515,6 +518,8 @@
     }
 
     async function refreshEfbSaMoraFromOwnship(theatre, lat, lon) {
+      if (retroModeEnabled) return;
+      const generation = retroModeGeneration;
       const now = Date.now();
       if (efbSaMoraRequestInFlight) return;
       if (efbSaMoraLastRequestUtcMs && (now - efbSaMoraLastRequestUtcMs) < 30000) return;
@@ -548,6 +553,7 @@
 
         if (!samples.length) {
           const center = await requestEfbSaWaypointElevation(theatreToken, latNum, lonNum);
+          if (retroModeEnabled || generation !== retroModeGeneration) return;
           const centerFeet = tryReadFiniteNumber(center && center.elevationFeet);
           if (centerFeet === null) {
             efbSaMoraCode = '--';
@@ -568,6 +574,7 @@
         for (let i = 0; i < samples.length; i++) {
           const sample = samples[i];
           const row = await requestEfbSaWaypointElevation(theatreToken, sample.lat, sample.lon);
+          if (retroModeEnabled || generation !== retroModeGeneration) return;
           if (!row) continue;
           const feet = tryReadFiniteNumber(row.elevationFeet);
           if (feet === null) continue;
@@ -753,6 +760,7 @@
       if (idx < 0) return false;
       efbSaUserWaypoints.splice(idx, 1);
       persistEfbSaUserWaypointsPreference();
+      if (efbSaBullseyeGridAnchorId === key) setBullseyeGridAnchor('');
       return true;
     }
 
@@ -1043,6 +1051,7 @@
         return manual;
       }
 
+      if (retroModeEnabled) return normalizeEfbAirportCode(efbLastResolvedAirport) || available[0] || 'UNSET';
       const sticky = normalizeEfbAirportCode(efbLastResolvedAirport);
       const atcIcao = normalizeEfbAirportCode(resolveAtcContextIcao(data, available));
       const nearestIcao = normalizeEfbAirportCode(resolveClosestAirfieldIcao(data, available));
@@ -1085,6 +1094,7 @@
     }
 
     function applyEfbAutoNearestAirport(data) {
+      if (retroModeEnabled) return '';
       const available = Array.isArray(efbAvailableAirports) ? efbAvailableAirports : [];
       // Auto-nearest must prefer geometric nearest from the current airport set,
       // not ATC/manual/sticky inference.
@@ -1437,7 +1447,8 @@
         messages.push('Route theater unavailable - route overlays cannot be displayed.');
       }
       if (efbSaMapError) messages.push(efbSaMapError);
-      if (efbSaTerrainEnabled && efbSaTerrainStatus === 'TERR not available') messages.push(efbSaTerrainStatus);
+      if (retroModeEnabled) messages.push('RETRO - manual navigation');
+      if (!retroModeEnabled && efbSaTerrainEnabled && efbSaTerrainStatus === 'TERR not available') messages.push(efbSaTerrainStatus);
       notice.textContent = messages.join(' ');
       notice.hidden = !messages.length;
     }
@@ -1644,6 +1655,7 @@
             + '<div class="efbWaypointMeta">LAT/LON: ' + escapeHtml(latLon) + '\nMGRS: ' + escapeHtml(mgrs) + '\n' + escapeHtml(elev) + '</div>'
             + '<div class="efbWaypointActions">'
             + '<button type="button" class="efbWaypointActionBtn" data-efb-user-waypoint-center="' + escapeHtml(id) + '">Center</button>'
+            + buildUserWaypointGridButtonHtml(saMapTheater, id)
             + '<button type="button" class="efbWaypointActionBtn" data-efb-user-waypoint-rename="' + escapeHtml(id) + '">Rename</button>'
             + '<button type="button" class="efbWaypointActionBtn delete" data-efb-user-waypoint-delete="' + escapeHtml(id) + '">Delete</button>'
             + '</div>'
@@ -1718,6 +1730,7 @@
         + '<button type="button" class="efbRightDrawerBtn' + (efbSaShowAirports ? ' active' : '') + '" data-efb-sa-layer="airports" title="Airport symbols ' + (efbSaShowAirports ? 'ON' : 'OFF') + '">' + getEfbSaLayerAirportIconSvg() + '</button>'
         + '<button type="button" class="efbRightDrawerBtn' + (efbSaShowNavlog ? ' active' : '') + '" data-efb-sa-layer="navlog" title="Navlog route and waypoints ' + (efbSaShowNavlog ? 'ON' : 'OFF') + '">' + getEfbSaLayerNavlogIconSvg() + '</button>'
         + '<button type="button" class="efbRightDrawerBtn' + (efbSaShowMissionDrawings ? ' active' : '') + '" data-efb-sa-layer="miz" title="Mission snapshot (MIZ) ' + (efbSaShowMissionDrawings ? 'ON' : 'OFF') + '">' + getEfbSaLayerMissionDrawingsIconSvg() + '</button>'
+        + '<button type="button" class="efbRightDrawerBtn" data-efb-sa-layer="bullseye-grid" aria-label="Toggle bullseye grid" title="Bullseye grid">' + getEfbBullseyeGridIconSvg() + '</button>'
         + '<button type="button" class="efbRightDrawerBtn' + (efbSaShowHistoryTrack ? ' active' : '') + '" data-efb-sa-layer="history-track" title="History track ' + (efbSaShowHistoryTrack ? 'ON' : 'OFF') + '">' + getEfbSaLayerHistoryTrackIconSvg() + '</button>'
         + '<button type="button" class="efbRightDrawerBtn' + (efbSaShowSamThreatRings ? ' active' : '') + '" data-efb-sa-layer="sam-threats" title="SAM threat rings ' + (efbSaShowSamThreatRings ? 'ON' : 'OFF') + '">' + getEfbSaLayerSamThreatIconSvg() + '</button>'
         + '<button type="button" class="efbRightDrawerBtn' + (efbSaShowDoghouses !== false ? ' active' : '') + '" data-efb-sa-layer="doghouses" title="Doghouse leg data ' + (efbSaShowDoghouses !== false ? 'ON' : 'OFF') + '">' + getEfbSaLayerDoghouseIconSvg() + '</button>'
@@ -1880,6 +1893,7 @@
                 + '<div class="efbWaypointMeta">LAT/LON: ' + escapeHtml(latLon) + '\nMGRS: ' + escapeHtml(mgrs) + '\n' + escapeHtml(elev) + '</div>'
                 + '<div class="efbWaypointActions">'
                 + '<button type="button" class="efbWaypointActionBtn" data-efb-user-waypoint-center="' + escapeHtml(id) + '">Center</button>'
+                + buildUserWaypointGridButtonHtml(theater, id)
                 + '<button type="button" class="efbWaypointActionBtn" data-efb-user-waypoint-rename="' + escapeHtml(id) + '">Rename</button>'
                 + '<button type="button" class="efbWaypointActionBtn delete" data-efb-user-waypoint-delete="' + escapeHtml(id) + '">Delete</button>'
                 + '</div>'
@@ -1988,6 +2002,7 @@
           dtcBtn.classList.toggle('active', efbSaShowDtcOverlay !== false);
           dtcBtn.title = 'DTC overlays ' + (efbSaShowDtcOverlay !== false ? 'ON' : 'OFF');
         }
+        applyRetroModeUi();
       }
 
       const towerBtn = document.getElementById('efbAirportToggleBtn');
@@ -2053,9 +2068,15 @@
       if (saLayerDrawer) {
         saLayerDrawer.onclick = function (ev) {
           const layerItem = ev && ev.target && ev.target.closest ? ev.target.closest('[data-efb-sa-layer]') : null;
-          if (!layerItem) return;
+          if (!layerItem || layerItem.disabled) return;
           const layer = String(layerItem.getAttribute('data-efb-sa-layer') || '').toLowerCase();
-          if (layer === 'nav-base') {
+          if (retroModeEnabled && ['dlink', 'jtac', 'history-track', 'sam-threats'].indexOf(layer) >= 0) return;
+          if (layer === 'bullseye-grid') {
+            const theatre = getEfbSaMapTheatreInfo(latestData).theatre;
+            if (!getMissionBullseyePoint(latestData) && !resolveBullseyeGridAnchor(theatre, efbSaBullseyeGridAnchorId)) return;
+            efbSaBullseyeGridRangeNm = efbSaBullseyeGridRangeNm === 0 ? 60 : (efbSaBullseyeGridRangeNm === 60 ? 120 : 0);
+            writeStoredPreferenceValue(bullseyeGridStorageKey, efbSaBullseyeGridRangeNm);
+          } else if (layer === 'nav-base') {
             efbSaNavigraphLayer = getNextEfbSaNavigraphLayer(efbSaNavigraphLayer);
             persistEfbSaNavigraphLayerPreference();
             refreshEfbSaMapTilesIfActive();
@@ -2500,6 +2521,18 @@
             return true;
           }
 
+          // Runs on both pointerup and click, so the button carries the wanted state rather than toggling
+          const userWaypointGrid = target.closest('[data-efb-user-waypoint-grid]');
+          if (userWaypointGrid) {
+            const id = String(userWaypointGrid.getAttribute('data-efb-user-waypoint-grid') || '').trim();
+            if (!findEfbSaUserWaypointById(id)) return true;
+            setBullseyeGridAnchor(userWaypointGrid.getAttribute('data-grid-anchor-next') === 'on' ? id : '');
+            applyEfbDrawerUi();
+            efbUiDirty = false;
+            if (latestData) render(latestData);
+            return true;
+          }
+
           const userWaypointRename = target.closest('[data-efb-user-waypoint-rename]');
           if (userWaypointRename) {
             const id = String(userWaypointRename.getAttribute('data-efb-user-waypoint-rename') || '').trim();
@@ -2647,7 +2680,7 @@
         drawerList.onpointerdown = function (ev) {
           const target = getEventElementTarget(ev);
           if (!target || !target.closest) return;
-          if (target.closest('[data-efb-user-waypoint-rename], [data-efb-user-waypoint-delete], [data-efb-user-waypoint-center], [data-efb-user-waypoint-select], [data-efb-user-waypoint-edit-save], [data-efb-user-waypoint-edit-cancel], [data-efb-history-track-save-active], [data-efb-history-track-reset-active], [data-efb-history-track-toggle-visible], [data-efb-history-track-rename], [data-efb-history-track-delete]')) {
+          if (target.closest('[data-efb-user-waypoint-rename], [data-efb-user-waypoint-delete], [data-efb-user-waypoint-center], [data-efb-user-waypoint-grid], [data-efb-user-waypoint-select], [data-efb-user-waypoint-edit-save], [data-efb-user-waypoint-edit-cancel], [data-efb-history-track-save-active], [data-efb-history-track-reset-active], [data-efb-history-track-toggle-visible], [data-efb-history-track-rename], [data-efb-history-track-delete]')) {
             if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
           }
         };
@@ -3374,7 +3407,7 @@
       const pulseEl = document.getElementById('efbAutoAtaRecBalloon');
       const now = isFinite(Number(nowUtcMs)) ? Number(nowUtcMs) : Date.now();
       const hasSpd = !!String(autoAtaRecPulseSpdText || '').trim();
-      const active = !!pulseEl && hasSpd && autoAtaRecPulseUntilUtc > now && selectedTab === 'EFB';
+      const active = !retroModeEnabled && !!pulseEl && hasSpd && autoAtaRecPulseUntilUtc > now && selectedTab === 'EFB';
       if (pulseEl) {
         const speedText = hasSpd ? autoAtaRecPulseSpdText : '';
         const noteText = String(autoAtaRecPulseNoteText || '').trim();
@@ -3406,6 +3439,7 @@
     }
 
     function captureAutoWaypointAta(selected, step, plannedEtaText, modeTag) {
+      if (retroModeEnabled) return false;
       const state = getFlightPlanPlanState(selected);
       if (!state.ataByStep || typeof state.ataByStep !== 'object') state.ataByStep = {};
       if (!Array.isArray(state.timingLog)) state.timingLog = [];
@@ -3439,7 +3473,7 @@
     }
 
     function updateAutoAtaRecSpdCapture(selected, rows) {
-      if (!autoAtaRecSpdEnabled) return;
+      if (retroModeEnabled || !autoAtaRecSpdEnabled) return;
       const list = Array.isArray(rows) ? rows : [];
       if (!list.length) return;
 

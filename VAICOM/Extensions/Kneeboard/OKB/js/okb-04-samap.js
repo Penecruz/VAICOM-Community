@@ -1781,6 +1781,7 @@
     }
 
     function getMudMapAssets(data, includeDlinkAssets, includeJtacAssets = true) {
+      if (retroModeEnabled) return [];
       const server = (data && data.Server) || {};
       const includeDlink = (includeDlinkAssets !== false);
       const includeJtac = (includeJtacAssets !== false);
@@ -2649,7 +2650,122 @@
       };
     }
 
+    function getMissionBullseyePoint(data) {
+      const model = data || latestData || {};
+      const server = model.Server || {};
+      const d = server.Diagnostics || {};
+      const theatre = String(server.Theater || d.theater || d.terrain || d.terrainName || '').trim();
+      if (!theatre || !getMapProjectionByTheatre(theatre)) return null;
+      const coalition = normalizeCoalitionLayerName(d.bullseyeCoalition);
+      if (d.bullseyeValid !== true || !coalition || coalition !== getOwnCoalitionLayerName(model)) return null;
+      if (d.bullseyeX === null || d.bullseyeY === null || d.bullseyeX === undefined || d.bullseyeY === undefined) return null;
+      return toBullseyePoint(d.bullseyeX, d.bullseyeY, 'BULL ' + coalition);
+    }
+
+    function getEfbBullseyeGridIconSvg() {
+      return '<svg class="efbRailIconSvg" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="32" cy="32" r="24"/><circle cx="32" cy="32" r="15"/><circle cx="32" cy="32" r="6"/><path d="M32 5v54M5 32h54M13 13l38 38M13 51l38-38"/></g></svg>';
+    }
+
+    // Waypoints aren't tagged with a theatre, so only accept those within 1500 km of the map origin
+    function resolveBullseyeGridAnchor(theatre, id) {
+      const wp = id ? findEfbSaUserWaypointById(id) : null;
+      const ll = wp ? resolveEfbSaUserWaypointLonLat(theatre, wp) : null;
+      const origin = ll ? convertDcsXYToLatLon(theatre, 0, 0) : null;
+      if (!origin) return null;
+      const rad = Math.PI / 180;
+      const cosine = Math.sin(origin.lat * rad) * Math.sin(ll.lat * rad)
+        + Math.cos(origin.lat * rad) * Math.cos(ll.lat * rad) * Math.cos((ll.lon - origin.lon) * rad);
+      if (6371 * Math.acos(Math.max(-1, Math.min(1, cosine))) > 1500) return null;
+      return { lat: Number(ll.lat), lon: Number(ll.lon), name: String(wp.name || 'UWP') };
+    }
+
+    function getBullseyeGridCenter(theatre, data) {
+      const anchor = resolveBullseyeGridAnchor(theatre, efbSaBullseyeGridAnchorId);
+      if (anchor) return anchor;
+      const bull = getMissionBullseyePoint(data);
+      return bull ? convertDcsXYToLatLon(theatre, bull.xNum, bull.yNum) : null;
+    }
+
+    function setBullseyeGridAnchor(id) {
+      efbSaBullseyeGridAnchorId = String(id || '');
+      writeStoredPreferenceValue(bullseyeGridAnchorStorageKey, efbSaBullseyeGridAnchorId);
+      if (efbSaBullseyeGridAnchorId && !efbSaBullseyeGridRangeNm) {
+        efbSaBullseyeGridRangeNm = 60;
+        writeStoredPreferenceValue(bullseyeGridStorageKey, efbSaBullseyeGridRangeNm);
+      }
+    }
+
+    function buildUserWaypointGridButtonHtml(theatre, id) {
+      const usable = !!resolveBullseyeGridAnchor(theatre, id);
+      const active = usable && id === efbSaBullseyeGridAnchorId && efbSaBullseyeGridRangeNm > 0;
+      const title = !usable ? 'Waypoint is outside the current map' : (active ? 'Return grid to mission bullseye' : 'Center bullseye grid here');
+      return '<button type="button" class="efbWaypointActionBtn grid' + (active ? ' active' : '') + (usable ? '' : ' bullseyeUnavailable') + '" data-efb-user-waypoint-grid="' + escapeHtml(id) + '" data-grid-anchor-next="' + (active ? 'off' : 'on') + '" aria-pressed="' + active + '" aria-label="' + title + '" title="' + title + '"' + (usable ? '' : ' disabled') + '>' + getEfbBullseyeGridIconSvg() + '</button>';
+    }
+
+    // Pushes bearing labels clear of the outer ring's distance labels, including on a rotated map
+    function getBullseyeGridLabelOffset(point, center) {
+      const length = center ? Math.hypot(point.x - center.x, point.y - center.y) : 0;
+      if (!length) return { x: 0, y: 0 };
+      return { x: (point.x - center.x) / length * 48, y: (point.y - center.y) / length * 30 };
+    }
+
+    // The stored range is the NM setting; metric mode shows it as 120 or 240 km
+    function getBullseyeGridScale(data) {
+      const metric = getGlobalUnitModes(data || latestData).dist === 'km';
+      return { metric: metric, range: metric ? efbSaBullseyeGridRangeNm * 2 : efbSaBullseyeGridRangeNm };
+    }
+
+    function buildBullseyeGridFeatures(theatre, data) {
+      if (!efbSaBullseyeGridRangeNm) return [];
+      const scale = getBullseyeGridScale(data);
+      const range = scale.range;
+      const anchor = resolveBullseyeGridAnchor(theatre, efbSaBullseyeGridAnchorId);
+      const center = getBullseyeGridCenter(theatre, data);
+      if (!center || !isFinite(center.lat) || !isFinite(center.lon)) return [];
+      const lat = center.lat * Math.PI / 180;
+      const lon = center.lon * Math.PI / 180;
+      function destination(bearing, units) {
+        const angle = bearing * Math.PI / 180;
+        const distance = units * (scale.metric ? 1000 : 1852) / 6371000;
+        const phi = Math.asin(Math.sin(lat) * Math.cos(distance) + Math.cos(lat) * Math.sin(distance) * Math.cos(angle));
+        const lambda = lon + Math.atan2(Math.sin(angle) * Math.sin(distance) * Math.cos(lat), Math.cos(distance) - Math.sin(lat) * Math.sin(phi));
+        return [((lambda * 180 / Math.PI + 540) % 360) - 180, phi * 180 / Math.PI];
+      }
+      const features = [];
+      const color = nightModeEnabled ? '#a6bdd0' : '#526c82';
+      function line(coordinates, emphasized) {
+        const stroke = emphasized ? (nightModeEnabled ? '#eef4fa' : '#14283c') : color;
+        features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: coordinates }, properties: { kind: 'bullseye-grid', stroke: stroke, lineWidth: emphasized ? 1.8 : 0.8, opacity: emphasized ? 0.85 : 0.55 } });
+      }
+      function label(coordinates, text, minZoom, outwardFrom) {
+        features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: coordinates }, properties: { kind: 'bullseye-grid-label', label: text, textColor: color, labelMinZoom: minZoom, fontSize: 22, outwardFrom: outwardFrom || null } });
+      }
+      // Metric: 20 km rings. NM: 10 NM rings close in, 20 NM beyond 60 to limit clutter
+      let ringNumber = 0;
+      for (let d = scale.metric ? 20 : 10; d <= range; d += scale.metric || d >= 60 ? 20 : 10) {
+        const ring = [];
+        for (let bearing = 0; bearing <= 360; bearing += 3) ring.push(destination(bearing, d));
+        ringNumber++;
+        // Darker every second ring shows the grid is on a user waypoint, not the mission bullseye
+        line(ring, !!anchor && ringNumber % 2 === 0);
+        // Thin out inner ring labels when zoomed out so they don't overlap
+        const minZoom = d === range ? 5 : (d % (scale.metric ? 40 : 20) === 0 ? 6.5 : 7.5);
+        [0, 90, 180, 270].forEach(function (bearing) { label(destination(bearing, d), String(d), minZoom); });
+      }
+      for (let bearing = 0; bearing < 360; bearing += 30) {
+        const spoke = [[center.lon, center.lat]];
+        for (let d = 10; d <= range; d += 10) spoke.push(destination(bearing, d));
+        line(spoke);
+        const bearingLabel = String(bearing).padStart(3, '0') + '\u00B0';
+        if (efbSaBullseyeGridRangeNm === 120) label(destination(bearing, range / 2), bearingLabel, 5, [center.lon, center.lat]);
+        label(destination(bearing, range), bearingLabel, 5, [center.lon, center.lat]);
+      }
+      if (anchor && efbSaShowUserWaypoints === false) label([center.lon, center.lat], anchor.name, 5);
+      return features;
+    }
+
     function getMapBullseyePoint(root, waypoints, overlays, data) {
+      if (retroModeEnabled) return getMissionBullseyePoint(data);
       const model = data || latestData || {};
       const server = (model && model.Server) || {};
       const diagnostics = (server && typeof server.Diagnostics === 'object' && server.Diagnostics) || {};
@@ -2706,7 +2822,7 @@
       const allowNavlog = (efbSaShowNavlog !== false);
       const allowDtcOverlay = (efbSaShowDtcOverlay !== false);
       const allowAirports = (efbSaShowAirports !== false);
-      const allowJtacTargets = (efbSaShowJtacTargets !== false);
+      const allowJtacTargets = !retroModeEnabled && (efbSaShowJtacTargets !== false);
       const allowSamThreats = (efbSaShowSamThreatRings === true);
       const visibleRows = allowNavlog ? rows : [];
       const doghouseRows = normalizeDoghouseMapLegRows(rows);
@@ -2766,10 +2882,10 @@
       const historyTrackSelection = getFlightPlanEtaStartKey(historySelection || '')
         || getFlightPlanEtaStartKey(getActiveEfbSaSelectionKey())
         || getFlightPlanEtaStartKey(getActiveFlightPlanSelection(model));
-      const historyTrackRows = (efbSaShowHistoryTrack === true)
+      const historyTrackRows = (!retroModeEnabled && efbSaShowHistoryTrack === true)
         ? getEfbSaHistoryTrackByKey(historyTrackSelection)
         : [];
-      const savedHistoryTracks = (efbSaShowHistoryTrack === true)
+      const savedHistoryTracks = (!retroModeEnabled && efbSaShowHistoryTrack === true)
         ? getEfbSaSavedHistoryTracksBySelection(historyTrackSelection)
           .filter(function (row) { return row && row.visible !== false && Array.isArray(row.points) && row.points.length; })
         : [];
@@ -2875,7 +2991,7 @@
       }
 
       const pointsForBounds = [];
-      const features = [];
+      const features = buildBullseyeGridFeatures(theatre, model);
 
       function addPointFeature(point, props) {
         const lonLat = toLonLat(point);
@@ -3292,10 +3408,11 @@
         });
       });
 
-      if (bullseyePoint) {
-        addPointFeature(bullseyePoint, {
+      const displayBullseye = bullseyePoint || (efbSaBullseyeGridRangeNm || retroModeEnabled ? getMissionBullseyePoint(model) : null);
+      if (displayBullseye) {
+        addPointFeature(displayBullseye, {
           kind: 'bullseye',
-          label: String((bullseyePoint && bullseyePoint.label) || 'BULLSEYE'),
+          label: String(displayBullseye.label || 'BULLSEYE'),
           fill: '#f0c544',
           stroke: '#7a6420',
           textColor: '#5f4b1b',
@@ -3707,8 +3824,11 @@
       const maxLon = Math.max.apply(null, lons);
       const minLat = Math.min.apply(null, lats);
       const maxLat = Math.max.apply(null, lats);
-      const centerLon = (minLon + maxLon) / 2;
-      const centerLat = (minLat + maxLat) / 2;
+      const gridAnchor = retroModeEnabled && efbSaBullseyeGridRangeNm ? resolveBullseyeGridAnchor(theatre, efbSaBullseyeGridAnchorId) : null;
+      const missionBull = retroModeEnabled ? getMissionBullseyePoint(model) : null;
+      const retroCenter = gridAnchor ? [gridAnchor.lon, gridAnchor.lat] : (missionBull ? toLonLat(missionBull) : null);
+      const centerLon = retroCenter ? retroCenter[0] : (minLon + maxLon) / 2;
+      const centerLat = retroCenter ? retroCenter[1] : (minLat + maxLat) / 2;
 
       openFreeMapLastPayloadStatus = 'ok pts=' + String(pointsForBounds.length) + ' feat=' + String(features.length);
       return {
@@ -3716,7 +3836,7 @@
         theatre: theatre,
         centerLon: centerLon,
         centerLat: centerLat,
-        bounds: [minLon, minLat, maxLon, maxLat],
+        bounds: retroCenter ? null : [minLon, minLat, maxLon, maxLat],
         features: features,
       };
     }
@@ -3728,7 +3848,7 @@
       const allowNavlog = (efbSaShowNavlog !== false);
       const allowDtcOverlay = (efbSaShowDtcOverlay !== false);
       const allowAirports = (efbSaShowAirports !== false);
-      const allowJtacTargets = (efbSaShowJtacTargets !== false);
+      const allowJtacTargets = !retroModeEnabled && (efbSaShowJtacTargets !== false);
       const mapOverlays = overlays && typeof overlays === 'object'
         ? {
           geolines: allowDtcOverlay ? (Array.isArray(overlays.geolines) ? overlays.geolines : []) : [],
@@ -3752,10 +3872,10 @@
       const historyTrackSelection = getFlightPlanEtaStartKey(historySelection || '')
         || getFlightPlanEtaStartKey(getActiveEfbSaSelectionKey())
         || getFlightPlanEtaStartKey(getActiveFlightPlanSelection(data || latestData || {}));
-      const historyTrackRowsForMap = (efbSaShowHistoryTrack === true)
+      const historyTrackRowsForMap = (!retroModeEnabled && efbSaShowHistoryTrack === true)
         ? getEfbSaHistoryTrackByKey(historyTrackSelection)
         : [];
-      const savedHistoryTracksForMap = (efbSaShowHistoryTrack === true)
+      const savedHistoryTracksForMap = (!retroModeEnabled && efbSaShowHistoryTrack === true)
         ? getEfbSaSavedHistoryTracksBySelection(historyTrackSelection)
           .filter(function (row) { return row && row.visible !== false && Array.isArray(row.points) && row.points.length; })
         : [];
@@ -3867,7 +3987,7 @@
         }
         : null;
 
-      if (!visibleRows.length && !threatPoints.length && !destinationPoints.length && !geolines.length && !faorLines.length && !flotLines.length && !capPoints.length && !corridors.length && !airfields.length && !jtacPointsForMap.length && !historyTrackRowsForMap.length && !savedHistoryTrackPointsForMap.length && !missionDrawingObjects.length) {
+      if (!bullseye && !visibleRows.length && !threatPoints.length && !destinationPoints.length && !geolines.length && !faorLines.length && !flotLines.length && !capPoints.length && !corridors.length && !airfields.length && !jtacPointsForMap.length && !historyTrackRowsForMap.length && !savedHistoryTrackPointsForMap.length && !missionDrawingObjects.length) {
         return '<div class="fltPlanMessage">No mappable waypoint coordinates found.</div>';
       }
 
@@ -4453,6 +4573,24 @@
         return icon;
       });
 
+      const gridTheatre = getEfbSaMapTheatreInfo(data).theatre;
+      const bullseyeGridEls = efbSaBullseyeGridRangeNm ? buildBullseyeGridFeatures(gridTheatre, data).map(function (feature) {
+        function project(coordinates) {
+          const point = convertLatLonToDcsXY(gridTheatre, coordinates[1], coordinates[0]);
+          return point ? mapPt(point) : null;
+        }
+        const geometry = feature.geometry;
+        const properties = feature.properties;
+        if (geometry.type === 'LineString') {
+          const points = geometry.coordinates.map(project).filter(function (p) { return !!p; });
+          if (points.length < 2) return '';
+          return '<polyline fill="none" stroke="' + properties.stroke + '" stroke-width="' + properties.lineWidth + '" stroke-opacity="' + properties.opacity + '" points="' + points.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ') + '" />';
+        }
+        const point = project(geometry.coordinates);
+        if (!point) return '';
+        const offset = getBullseyeGridLabelOffset(point, properties.outwardFrom ? project(properties.outwardFrom) : null);
+        return '<text x="' + (point.x + offset.x).toFixed(1) + '" y="' + (point.y + offset.y).toFixed(1) + '" text-anchor="middle" dominant-baseline="central" font-size="' + properties.fontSize + '" font-weight="700" fill="' + properties.textColor + '">' + escapeHtml(properties.label) + '</text>';
+      }).join('') : '';
       const bullseyeEls = bullseye
         ? (function () {
           const m = mapPt(bullseye);
@@ -4897,6 +5035,7 @@
         + threatEls.join('')
         + destinationEls.join('')
         + airfieldEls.join('')
+        + bullseyeGridEls
         + bullseyeEls
         + assetEls.join('')
         + pointEls.join('')
@@ -4982,8 +5121,8 @@
             : ('BG unavailable for current theatre/data (' + String((((data && data.Server) || {}).Theater) || lastKnownTheater || '?') + ')' + (openFreeMapLastPayloadStatus ? (' [' + openFreeMapLastPayloadStatus + ']') : ''))));
       const selectedAssetKey = getMapSelectedAssetKeyBySelection(selected);
       const rawAssets = getMudMapAssets(data, dlinkOnEnabled, efbSaShowJtacTargets !== false);
-      const jtacTargets = (efbSaShowJtacTargets !== false) ? parseJtacNineLineTargets(data || latestData || {}) : [];
-      const jtacOverlay = (efbSaShowJtacTargets !== false)
+      const jtacTargets = (!retroModeEnabled && efbSaShowJtacTargets !== false) ? parseJtacNineLineTargets(data || latestData || {}) : [];
+      const jtacOverlay = (!retroModeEnabled && efbSaShowJtacTargets !== false)
         ? resolveJtacOverlayTargets(data || latestData || {}, jtacTargets)
         : { active: null, history: [] };
       const activeJtacTarget = jtacOverlay && jtacOverlay.active ? jtacOverlay.active : null;
@@ -6814,7 +6953,7 @@
             setEfbLoadingOverlay('');
           });
         } else {
-          if (efbAutoSelectOnEnter) {
+          if (efbAutoSelectOnEnter && !retroModeEnabled) {
             efbManuallySelectedAirport = '';
             applyEfbAutoNearestAirport(displayData);
             efbAutoSelectOnEnter = false;
@@ -7039,6 +7178,7 @@
         if (showServerBox) showServerBox.checked = false;
         if (serverMessagesEl) serverMessagesEl.className = 'hidden';
       }
+      applyRetroModeUi();
     }
 
     function scheduleRenderFlush() {

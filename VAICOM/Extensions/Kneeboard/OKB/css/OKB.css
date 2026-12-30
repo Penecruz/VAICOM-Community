@@ -5,6 +5,45 @@ body {
     margin: 0;
 }
 
+.efbSaMapBraReadout:empty,
+#mapBraReadout:empty {
+    display: none;
+}
+
+.efbWaypointActionBtn.grid svg {
+    width: 20px;
+    height: 20px;
+    vertical-align: middle;
+}
+
+.efbWaypointActionBtn.grid.active {
+    border-color: #2f7fd6;
+    box-shadow: 0 0 0 2px rgba(47, 127, 214, 0.6);
+}
+
+button[data-grid-range] {
+    position: relative;
+}
+
+button[data-grid-range]::after {
+    content: attr(data-grid-range);
+    position: absolute;
+    right: 2px;
+    bottom: 1px;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.retroUnavailable,
+button.bullseyeUnavailable {
+    opacity: 0.35 !important;
+    cursor: not-allowed !important;
+}
+
+label:has(input.retroUnavailable) {
+    opacity: 0.5;
+}
+
 body {
     font-family: Consolas, monospace;
     background: transparent;

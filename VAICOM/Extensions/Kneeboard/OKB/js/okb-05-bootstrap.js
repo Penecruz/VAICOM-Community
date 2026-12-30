@@ -97,6 +97,10 @@
       if (latestData) render(latestData);
     });
 
+    document.getElementById('overlayRetroMode').addEventListener('change', function (ev) {
+      setRetroMode(ev.target.checked);
+    });
+
     function setManualNightMode(value) {
       manualNightModeEnabled = !!value;
       persistNightModePreference();
@@ -1469,6 +1473,12 @@
     efbSaAnchorMode = readEfbSaAnchorModePreference();
     efbSaUseFastOwnshipEnabled = readEfbSaUseFastOwnshipPreference();
     efbSaTerrainEnabled = readOneZeroPreference(efbSaTerrainStorageKey, false);
+    retroModeEnabled = readOneZeroPreference(retroModeStorageKey, false);
+    efbSaBullseyeGridAnchorId = String(readStoredPreferenceValue(bullseyeGridAnchorStorageKey) || '');
+    const storedGridRange = readStoredPreferenceValue(bullseyeGridStorageKey);
+    // '1' is the earlier on/off preference, which drew a 60 NM grid
+    efbSaBullseyeGridRangeNm = storedGridRange === '120' ? 120 : (storedGridRange === '60' || storedGridRange === '1' ? 60 : 0);
+    applyRetroModeUi();
     efbAdLandingEnabled = readEfbAdLandingEnabledPreference();
     applyEfbAdLandingUi();
     autoAtaRecSpdEnabled = readAutoAtaRecSpdEnabledPreference();
