@@ -16,6 +16,35 @@ namespace VAICOM
             private void Setdebugmodeon(object sender, RoutedEventArgs e) { State.activeconfig.Debugmode = true; }
             private void Setdebugmodeoff(object sender, RoutedEventArgs e) { State.activeconfig.Debugmode = false; }
             private void SetCurrentValueDebugMode(object sender, EventArgs e) { RunInDebugMode.IsEnabled = true; RunInDebugMode.IsChecked = State.activeconfig.Debugmode; }
+
+            private void InitializeGameGuiTransport(object sender, EventArgs e)
+            {
+                try { ExperimentalGameGuiTransport.IsChecked = FileHandler.Lua.ReadGameGuiTransportMode(); }
+                catch (Exception ex)
+                {
+                    ExperimentalGameGuiTransport.IsEnabled = false;
+                    MessageBox.Show("Cannot read the DCS transport selection: " + ex.Message, "VAICOM", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+
+            private void SetGameGuiTransport(object sender, RoutedEventArgs e)
+            {
+                try
+                {
+                    FileHandler.Lua.SetGameGuiTransportMode(ExperimentalGameGuiTransport.IsChecked == true);
+                    MessageBox.Show("Transport selection and VAICOM Export.lua entry updated. Start DCS for this change to take effect.", "VAICOM", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Could not change the DCS transport: " + ex.Message, "VAICOM", MessageBoxButton.OK, MessageBoxImage.Error);
+                    try { ExperimentalGameGuiTransport.IsChecked = FileHandler.Lua.ReadGameGuiTransportMode(); }
+                    catch (Exception readError)
+                    {
+                        ExperimentalGameGuiTransport.IsEnabled = false;
+                        MessageBox.Show("Cannot read the DCS transport selection: " + readError.Message, "VAICOM", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+            }
             // remote IP
             private void AutoImportATCon(object sender, RoutedEventArgs e) { State.activeconfig.Checkfornewatcs = true; }
             private void AutoImportATCoff(object sender, RoutedEventArgs e) { State.activeconfig.Checkfornewatcs = false; }

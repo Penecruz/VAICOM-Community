@@ -214,6 +214,12 @@
     <EmbeddedResource Include="Resources\Files\base-menu-window" />
     <EmbeddedResource Include="Resources\Files\Debug_chunk.lua" />
     <EmbeddedResource Include="Resources\Files\entry.lua" />
+    <EmbeddedResource Include="Resources\Files\VAICOMPRO.GameGUI.hook.lua">
+      <LogicalName>VAICOM.VAICOMPRO.GameGUI.hook.lua</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\Files\Append.Core.VAICOMPRO.export.lua">
+      <LogicalName>VAICOM.VAICOMPRO.transport.lua</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="Resources\Files\Exportmatch.lua" />
     <EmbeddedResource Include="Resources\Files\icon" />
     <EmbeddedResource Include="Resources\Files\icon 76x76" />

@@ -13,6 +13,184 @@ namespace VAICOM
         {
             public static partial class Lua
             {
+                private const string GameGuiHookFile = "VAICOMPRO.GameGUI.hook.lua";
+
+                private static string GameGuiModePath()
+                {
+                    return Path.Combine(Framework.SpecialFoldersRetrieve.GetSavedGames(), "VAICOMPRO.transport");
+                }
+
+                private static string ReadTransportResource(string name)
+                {
+                    using (var stream = typeof(FileHandler).Assembly.GetManifestResourceStream(name))
+                    {
+                        if (stream == null) throw new InvalidOperationException("VAICOM transport resource is missing: " + name);
+                        using (var reader = new StreamReader(stream)) return reader.ReadToEnd();
+                    }
+                }
+
+                private static string ReadGameGuiHook() { return ReadTransportResource("VAICOM.VAICOMPRO.GameGUI.hook.lua"); }
+                private static string ReadTransportCore() { return ReadTransportResource("VAICOM.VAICOMPRO.transport.lua"); }
+
+                private static void InstallGameGuiHook(string root, string profile, bool remove)
+                {
+                    string directory = Path.Combine(root, profile, "Scripts", "Hooks");
+                    string path = Path.Combine(directory, GameGuiHookFile);
+                    if (remove)
+                    {
+                        if (File.Exists(path)) File.Delete(path);
+                        return;
+                    }
+                    Directory.CreateDirectory(directory);
+                    File.WriteAllText(path, ReadGameGuiHook(), new System.Text.UTF8Encoding(false));
+                }
+
+                public static bool ReadGameGuiTransportMode()
+                {
+                    string value;
+                    try { value = File.ReadAllText(GameGuiModePath()).Trim(); }
+                    catch (FileNotFoundException) { return false; }
+                    catch (DirectoryNotFoundException) { return false; }
+                    if (value == "gamegui") return true;
+                    if (value == "legacy") return false;
+                    throw new InvalidDataException("Invalid VAICOMPRO.transport selection.");
+                }
+
+                private const string ExportBlockBegin = "--[[ VAICOM BEGIN EXPORT BLOCK ]]";
+                private const string ExportBlockEnd = "--[[ VAICOM END EXPORT BLOCK ]]";
+
+                private static byte[] BuildExportLuaContent(byte[] original, bool includeVaicom)
+                {
+                    // Map bytes one-to-one so other mods' text and encoding remain unchanged.
+                    var encoding = System.Text.Encoding.GetEncoding(28591);
+                    string text = encoding.GetString(original);
+                    if (text.StartsWith("\u00ff\u00fe", StringComparison.Ordinal) || text.StartsWith("\u00fe\u00ff", StringComparison.Ordinal))
+                        throw new InvalidDataException("Export.lua uses an unsupported UTF-16 encoding; update the VAICOM block manually.");
+
+                    bool keptBlock = false;
+                    int searchFrom = 0;
+                    while (true)
+                    {
+                        int start = text.IndexOf(ExportBlockBegin, searchFrom, StringComparison.Ordinal);
+                        int unmatchedEnd = text.IndexOf(ExportBlockEnd, searchFrom, StringComparison.Ordinal);
+                        if (unmatchedEnd >= 0 && (start < 0 || unmatchedEnd < start))
+                            throw new InvalidDataException("Export.lua contains an unmatched VAICOM block marker; repair it before changing transports.");
+                        if (start < 0) break;
+                        int end = text.IndexOf(ExportBlockEnd, start + ExportBlockBegin.Length, StringComparison.Ordinal);
+                        int nested = text.IndexOf(ExportBlockBegin, start + ExportBlockBegin.Length, StringComparison.Ordinal);
+                        if (end < 0 || (nested >= 0 && nested < end))
+                            throw new InvalidDataException("Export.lua contains an incomplete or nested VAICOM block; repair it before changing transports.");
+                        int length = end + ExportBlockEnd.Length - start;
+                        if (includeVaicom && !keptBlock)
+                        {
+                            keptBlock = true;
+                            searchFrom = start + length;
+                        }
+                        else
+                        {
+                            text = text.Remove(start, length);
+                            searchFrom = start;
+                        }
+                    }
+
+                    string legacy = "local vaicomlfs = require('lfs'); dofile(vaicomlfs.writedir()..[[Scripts\\\\VAICOMPRO\\\\VAICOMPRO.export.lua]])";
+                    text = text.Replace(legacy, "").Replace(legacy.Replace(@"\\", @"\"), "");
+                    if (includeVaicom && !keptBlock)
+                    {
+                        string newline = text.Contains("\r\n") ? "\r\n" : "\n";
+                        string block = Properties.Resources.Append_Core_Export.Replace("\r\n", "\n").Replace("\r", "\n").TrimEnd('\n').Replace("\n", newline);
+                        if (text.Length > 0 && !text.EndsWith("\n", StringComparison.Ordinal) && !text.EndsWith("\r", StringComparison.Ordinal)) text += newline;
+                        text += block + newline;
+                    }
+                    return encoding.GetBytes(text);
+                }
+
+                private static bool UpdateExportLua(string path, bool includeVaicom)
+                {
+                    if (!File.Exists(path) && !includeVaicom) return false;
+                    byte[] original = File.Exists(path) ? File.ReadAllBytes(path) : new byte[0];
+                    byte[] updated = BuildExportLuaContent(original, includeVaicom);
+                    if (System.Linq.Enumerable.SequenceEqual(original, updated)) return false;
+                    WriteFileAtomically(path, updated);
+                    return true;
+                }
+
+                private static void WriteFileAtomically(string path, byte[] content)
+                {
+                    string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try
+                    {
+                        File.WriteAllBytes(temporary, content);
+                        if (File.Exists(path)) File.Replace(temporary, path, null);
+                        else File.Move(temporary, path);
+                    }
+                    finally { if (File.Exists(temporary)) File.Delete(temporary); }
+                }
+
+                public static void SetGameGuiTransportMode(bool enabled)
+                {
+                    foreach (string processName in new[] { "DCS", "DCS_server" })
+                    {
+                        var processes = System.Diagnostics.Process.GetProcessesByName(processName);
+                        try
+                        {
+                            if (processes.Length != 0) throw new InvalidOperationException("Close DCS before changing the transport.");
+                        }
+                        finally { foreach (var process in processes) process.Dispose(); }
+                    }
+                    string root = Framework.SpecialFoldersRetrieve.GetSavedGames();
+                    bool installed = false;
+                    foreach (string profile in new[] { "DCS", "DCS.openbeta" })
+                    {
+                        string scripts = Path.Combine(root, profile, "Scripts");
+                        string script = Path.Combine(scripts, "VAICOMPRO", "VAICOMPRO.export.lua");
+                        if (!File.Exists(script)) continue;
+                        if (enabled && (!File.Exists(Path.Combine(scripts, "Hooks", GameGuiHookFile)) ||
+                            !File.ReadAllText(script).Contains("-- VAICOM TRANSPORT V1")))
+                            throw new InvalidOperationException("The transport files for " + profile + " are missing or outdated. Restart VAICOM to install them, or update the exported files manually.");
+                        installed = true;
+                    }
+                    if (!installed) throw new InvalidOperationException("The VAICOM export script is not installed. Restart VAICOM to install it, or install the exported files manually.");
+                    // Prepare every profile before changing files, then restore prior bytes if saving fails.
+                    var changes = new List<(string Path, byte[] Original, byte[] Updated)>();
+                    foreach (string profile in new[] { "DCS", "DCS.openbeta" })
+                    {
+                        string scripts = Path.Combine(root, profile, "Scripts");
+                        string export = Path.Combine(scripts, "Export.lua");
+                        bool exists = File.Exists(export);
+                        bool include = !enabled && File.Exists(Path.Combine(scripts, "VAICOMPRO", "VAICOMPRO.export.lua"));
+                        if ((!enabled && !include) || (!exists && !include)) continue;
+                        byte[] original = exists ? File.ReadAllBytes(export) : null;
+                        byte[] updated = BuildExportLuaContent(original ?? new byte[0], include);
+                        if (original == null || !System.Linq.Enumerable.SequenceEqual(original, updated))
+                            changes.Add((export, original, updated));
+                    }
+                    int applied = 0;
+                    try
+                    {
+                        foreach (var change in changes)
+                        {
+                            WriteFileAtomically(change.Path, change.Updated);
+                            applied++;
+                        }
+                        WriteFileAtomically(GameGuiModePath(), new System.Text.UTF8Encoding(false).GetBytes(enabled ? "gamegui" : "legacy"));
+                    }
+                    catch (Exception error)
+                    {
+                        var errors = new List<Exception> { error };
+                        for (int i = applied - 1; i >= 0; i--)
+                        {
+                            try
+                            {
+                                if (changes[i].Original == null) File.Delete(changes[i].Path);
+                                else WriteFileAtomically(changes[i].Path, changes[i].Original);
+                            }
+                            catch (Exception rollbackError) { errors.Add(rollbackError); }
+                        }
+                        if (errors.Count > 1) throw new AggregateException("Transport change failed and Export.lua rollback was incomplete; inspect the affected DCS profiles.", errors);
+                        throw;
+                    }
+                }
 
                 private static void ApplyDynamicLuaFileSettings()
                 {
@@ -344,6 +522,7 @@ namespace VAICOM
                     try
                     {
                         ApplyDynamicLuaFileSettings();
+                        bool includeExportEntry = !restore && !ReadGameGuiTransportMode();
 
                         State.dcsinstalled = false;
                         int installcounter = 0;
@@ -518,6 +697,7 @@ namespace VAICOM
                                     {
                                         EnsureIcaoOverridesFile(UserSavedGamesFolder, Server.dcsversion[set.Key], forcequiet);
                                     }
+                                    InstallGameGuiHook(UserSavedGamesFolder, Server.dcsversion[set.Key], restore);
 
                                     // ----- do LUA files -------------------
                                     // install/reset the lua files for this DCS version
@@ -806,95 +986,14 @@ namespace VAICOM
                                             }
 
                                         }
-                                        else // specifcally for export.lua:
+                                        else // Export.lua is shared with other mods.
                                         {
-
-                                            if (!File.Exists(path)) // no file? create fresh export.lua
+                                            bool changed = UpdateExportLua(path, includeExportEntry);
+                                            if (changed) updatecounter++;
+                                            if (!forcequiet)
                                             {
-                                                string writestring = thisfile.orig;
-
-                                                if (!restore)
-                                                {
-                                                    writestring += "\n" + thisfile.source;
-                                                }
-
-                                                using (StreamWriter writer = new StreamWriter(path, true))
-                                                {
-                                                    writer.Write(writestring);
-                                                }
-
-                                                if (!forcequiet)
-                                                {
-                                                    Log.Write("   Reset: " + thisfile.filename, Colors.Recognition);
-                                                }
-
-                                                updatecounter = updatecounter + 1;
+                                                Log.Write("   " + (changed ? "Updated: " : "Unchanged: ") + thisfile.filename, Colors.Recognition);
                                             }
-                                            else // check/fix existing export file
-                                            {
-                                                string exportmatch = Properties.Resources.Exportmatch;
-                                                string exportfile = File.ReadAllText(path);
-
-                                                int desiredentryoccurrences = 1;
-                                                if (restore)
-                                                {
-                                                    desiredentryoccurrences = 0;
-                                                }
-
-                                                int matchoccurences = (exportfile.Length - exportfile.Replace(exportmatch, "").Length) / exportmatch.Length;
-
-                                                if (matchoccurences < desiredentryoccurrences) //not enough: need to add fresh entry
-                                                {
-                                                    string writestring = "\n" + thisfile.source;
-
-                                                    using (StreamWriter writer = new StreamWriter(path, true))
-                                                    {
-                                                        writer.Write(writestring);
-                                                    }
-
-                                                    updatecounter = updatecounter + 1;
-
-                                                    if (!forcequiet)
-                                                    {
-                                                        Log.Write("   Reset: " + thisfile.filename, Colors.Recognition);
-                                                    }
-                                                }
-                                                else
-                                                {
-                                                    if (matchoccurences > desiredentryoccurrences) // need to do some repair here
-                                                    {
-                                                        exportfile = exportfile.Replace(exportmatch, "");
-
-                                                        if (!restore)
-                                                        {
-                                                            exportfile = exportfile + "\n" + exportmatch;
-                                                        }
-
-                                                        string writestring = exportfile;
-
-                                                        using (StreamWriter writer = new StreamWriter(path, false))
-                                                        {
-                                                            writer.Write(writestring);
-                                                        }
-
-                                                        updatecounter = updatecounter + 1;
-
-                                                        if (!forcequiet)
-                                                        {
-                                                            Log.Write("   Repaired: " + thisfile.filename, Colors.Recognition);
-                                                        }
-                                                    }
-                                                    else // ok, desired number of entry occurrences
-                                                    {
-                                                        if (!forcequiet)
-                                                        {
-                                                            Log.Write("   Unchanged: " + thisfile.filename, Colors.Recognition);
-                                                        }
-                                                    }
-                                                }
-
-                                            }
-
                                         }
 
                                         if (restore && thisfile.filename.ToLower().Equals("vaicompro.export.lua"))
@@ -924,12 +1023,8 @@ namespace VAICOM
                             }
                             catch (Exception e)
                             {
-                                if (!forcequiet)
-                                {
-                                    Log.Write("Auto-install could not complete for DCS version " + set.Key, Colors.Text);
-                                    Log.Write(e.Message, Colors.Text);
-                                    Log.Write(e.StackTrace, Colors.Text);
-                                }
+                                Log.Write("Auto-install could not complete for DCS version " + set.Key + ": " + e.Message, Colors.Warning);
+                                if (!forcequiet) Log.Write(e.StackTrace, Colors.Text);
                             }
 
                         }
@@ -946,12 +1041,9 @@ namespace VAICOM
                         }
 
                     }
-                    catch
+                    catch (Exception e)
                     {
-                        if (!forcequiet)
-                        {
-                            Log.Write("Problems were reported during server files installation.", Colors.Text);
-                        }
+                        Log.Write("Problems were reported during server files installation: " + e.Message, Colors.Warning);
                     }
                 }
             }

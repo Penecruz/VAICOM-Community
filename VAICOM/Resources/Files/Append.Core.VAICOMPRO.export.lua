@@ -1,12 +1,41 @@
 -- VAICOM PRO server-side script (Optimized Version)
+-- VAICOM GameGUI TRANSPORT Hook V1
 -- Original: VAICOMPRO.export.lua
 -- Vaicom Discord at https://discord.gg/7c22BHNSCS 
+
+local runtime = ... == "gamegui" and "gamegui" or "legacy"
+local lfs = require("lfs")
+local modePath = lfs.writedir() .. [[..\VAICOMPRO.transport]]
+local mode = "legacy"
+local modeFile, modeError, modeCode = io.open(modePath, "r")
+if modeFile then
+    mode = modeFile:read("*a"):match("^%s*(%a+)%s*$")
+    modeFile:close()
+    if mode ~= "legacy" and mode ~= "gamegui" then
+        log.write("VAICOM", log.ERROR, "Invalid transport selection in " .. modePath)
+        return
+    end
+elseif modeCode ~= 2 then
+    log.write("VAICOM", log.ERROR, "Cannot read transport selection: " .. tostring(modeError))
+    return
+end
+if mode ~= runtime then return end
 
 package.path  = package.path..";.\\LuaSocket\\?.lua;" -- use windows path format for LuaSocket due to some picky systems
 package.cpath = package.cpath..";.\\LuaSocket\\?.dll;"
 
 local socket = require("socket")
 local base = _G
+local api = base
+if runtime == "gamegui" then api = Export end
+if type(api) ~= "table" then
+    base.log.write("VAICOM", base.log.ERROR, "GameGUI Export API is unavailable")
+    return
+end
+local LoGetMechInfo, LoGetEngineInfo = api.LoGetMechInfo, api.LoGetEngineInfo
+local LoGetSelfData, LoGetVectorVelocity = api.LoGetSelfData, api.LoGetVectorVelocity
+local LoGetPayloadInfo, GetDevice = api.LoGetPayloadInfo, api.GetDevice
+base.log.write("VAICOM", base.log.INFO, "Selected transport: " .. runtime)
 
 -- Debugging
 local DEBUG = false
@@ -94,17 +123,25 @@ end
 
 -- Socket utility function
 local function create_udp_socket(address, port, timeout, is_server)
-    local sock = socket.try(socket.udp())
+    local sock, err = socket.udp()
+    if not sock then error("Cannot create UDP socket: " .. tostring(err)) end
+    local ok
     if is_server then
-        socket.try(sock:setsockname(address, port))
+        ok, err = sock:setsockname(address, port)
     else
-        socket.try(sock:setpeername(address, port))
+        ok, err = sock:setpeername(address, port)
     end
-    socket.try(sock:settimeout(timeout))
+    if ok then ok, err = sock:settimeout(timeout) end
+    if not ok then
+        local closed, closeError = sock:close()
+        if not closed then base.log.write("VAICOM", base.log.ERROR, "Cannot close failed UDP socket: " .. tostring(closeError)) end
+        error("Cannot configure UDP socket: " .. tostring(err))
+    end
     return sock
 end
 
-vaicom = {}
+local vaicom = {}
+if runtime == "legacy" then base.vaicom = vaicom end
 
 vaicom.config = {
     sendtoradio = { address = "127.0.0.1", port = 33334, timeout = 0 },
@@ -791,8 +828,18 @@ vaicom.insert = {
         local isAh64 = string.find(moduleName or "", "AH-64D", 1, true) ~= nil
 
         if isAh64 then
-            local device = base.GetDevice(0)
-            -- Get the current indicator light for the APU 
+            local device = type(GetDevice) == "function" and GetDevice(0) or nil
+            if not device or not payloadTable then
+                if not self.probe.ah64DataMissing then
+                    base.log.write("VAICOM", base.log.ERROR, "AH-64 cockpit device or payload unavailable")
+                    self.probe.ah64DataMissing = true
+                end
+                self:SendOwnshipStateUpdate()
+                self:SendAvBusStateUpdate()
+                return
+            end
+            self.probe.ah64DataMissing = false
+            -- Get the current indicator light for the APU
             local apu = device:get_argument_value(406) -- 0=off, 1=on
             -- Get CMWS switch positions
             local cmwsArmed = device:get_argument_value(614)
@@ -838,6 +885,14 @@ vaicom.insert = {
     end,
 
     Start = function(self)
+        if vaicom.ownerLock then return end
+        local owner, ownerError = socket.tcp()
+        if not owner then error("Cannot create transport lock: " .. tostring(ownerError)) end
+        vaicom.ownerLock = owner
+        local bound, bindError = owner:bind("127.0.0.1", 33493)
+        if not bound then error("Cannot acquire transport lock on 127.0.0.1:33493: " .. tostring(bindError)) end
+        local listening, listenError = owner:listen(1)
+        if not listening then error("Cannot hold transport lock: " .. tostring(listenError)) end
         log("Initializing sockets")
         vaicom.sendtoradio = create_udp_socket(
             vaicom.config.sendtoradio.address,
@@ -859,7 +914,10 @@ vaicom.insert = {
                 true
             )
         end)
-        if not receiveOk then vaicom.receivePending = true end
+        if not receiveOk then
+            vaicom.receivePending = true
+            base.log.write("VAICOM", base.log.ERROR, "Transport receive port unavailable; retrying")
+        end
 
         vaicom.sendtoclient = create_udp_socket(
             vaicom.config.sendtoclient.address,
@@ -948,11 +1006,11 @@ vaicom.insert = {
         end
 
         -- Close all sockets
-        for _, sock in ipairs({"sendtoradio", "receivefromclient", "sendtoclient"}) do
+        for _, sock in ipairs({"sendtoradio", "receivefromclient", "sendtoclient", "ownerLock"}) do
             if vaicom[sock] then
                 local ok, err = pcall(function() socket.try(vaicom[sock]:close()) end)
                 if not ok then
-                    log("Error closing socket " .. sock .. ": " .. tostring(err))
+                    base.log.write("VAICOM", base.log.ERROR, "Error closing socket " .. sock .. ": " .. tostring(err))
                 end
                 vaicom[sock] = nil
             end
@@ -960,16 +1018,25 @@ vaicom.insert = {
     end
 }
 
--- Safe export hook integration
+if runtime == "gamegui" then return vaicom.insert end
+
+-- Keep other export hooks running if this transport fails.
+local legacyRunning = false
 local function append_export_hook(hook_name, fn)
     local existing = _G[hook_name]
     _G[hook_name] = function(...)
-        fn(vaicom.insert)
+        local ok, err = pcall(fn, vaicom.insert)
+        if not ok then
+            base.log.write("VAICOM", base.log.ERROR, hook_name .. " failed: " .. tostring(err))
+            legacyRunning = false
+            local cleaned, cleanupError = pcall(vaicom.insert.Stop, vaicom.insert)
+            if not cleaned then base.log.write("VAICOM", base.log.ERROR, "Transport cleanup failed: " .. tostring(cleanupError)) end
+        end
         if existing then existing(...) end
     end
 end
 
-append_export_hook("LuaExportStart", function(self) self:Start() end)
-append_export_hook("LuaExportBeforeNextFrame", function(self) self:BeforeNextFrame() end)
-append_export_hook("LuaExportAfterNextFrame", function(self) self:AfterNextFrame() end)
-append_export_hook("LuaExportStop", function(self) self:Stop() end)
+append_export_hook("LuaExportStart", function(self) self:Start(); legacyRunning = true end)
+append_export_hook("LuaExportBeforeNextFrame", function(self) if legacyRunning then self:BeforeNextFrame() end end)
+append_export_hook("LuaExportAfterNextFrame", function(self) if legacyRunning then self:AfterNextFrame() end end)
+append_export_hook("LuaExportStop", function(self) if legacyRunning then legacyRunning = false; self:Stop() end end)

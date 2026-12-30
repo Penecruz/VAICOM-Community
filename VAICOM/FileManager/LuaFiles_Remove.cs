@@ -70,6 +70,7 @@ namespace VAICOM
 
                                 if (installfound)
                                 {
+                                    InstallGameGuiHook(UserSavedGamesFolder, Server.dcsversion[set.Key], true);
 
                                     foreach (KeyValuePair<string, Server.LuaFile> serverfile in LuaFiles)
                                     {

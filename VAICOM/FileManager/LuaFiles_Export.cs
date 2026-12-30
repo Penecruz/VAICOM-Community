@@ -33,6 +33,8 @@ namespace VAICOM
                     try
                     {
 
+                        File.WriteAllText(Path.Combine(basepath, "VAICOMPRO.GameGUI.hook.lua"), ReadGameGuiHook());
+                        Log.Write("Exported file: VAICOMPRO.GameGUI.hook.lua", Colors.Text);
                         foreach (KeyValuePair<string, Server.LuaFile> serverfile in LuaFiles)
                         {
                             if (serverfile.Value.export)
