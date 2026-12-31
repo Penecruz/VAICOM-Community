@@ -6334,6 +6334,92 @@
       return notes || 'No notes yet.';
     }
 
+    let notesBackgroundActive = false;
+    let notesBackgroundGeneration = 0;
+    let notesBackgroundTimer = null;
+    let notesBackgroundUrl = '';
+    let notesBackgroundEtag = '';
+
+    function clearNotesBackground() {
+      const image = document.getElementById('notesBackground');
+      if (image) image.removeAttribute('src');
+      if (notesBackgroundUrl) URL.revokeObjectURL(notesBackgroundUrl);
+      notesBackgroundUrl = '';
+      notesBackgroundEtag = '';
+      document.body.classList.remove('notes-background-loaded');
+    }
+
+    function refreshNotesBackground(generation) {
+      const headers = {};
+      if (notesBackgroundEtag) headers['If-None-Match'] = notesBackgroundEtag;
+      const current = function () { return notesBackgroundActive && generation === notesBackgroundGeneration; };
+      const warning = document.getElementById('notesBackgroundWarning');
+      fetch('/okb/notes/background', { cache: 'no-store', headers: headers }).then(function (response) {
+        if (!current()) return null;
+        if (response.status === 304) return null;
+        if (response.status === 404) {
+          clearNotesBackground();
+          if (warning) warning.textContent = '';
+          return null;
+        }
+        if (!response.ok) throw new Error('unreadable');
+        const etag = response.headers.get('ETag') || '';
+        return response.blob().then(function (blob) {
+          if (!current()) return;
+          return new Promise(function (resolve, reject) {
+            const url = URL.createObjectURL(blob);
+            const probe = new Image();
+            probe.onload = function () {
+              if (current()) {
+                clearNotesBackground();
+                const image = document.getElementById('notesBackground');
+                if (image) {
+                  notesBackgroundUrl = url;
+                  notesBackgroundEtag = etag;
+                  image.src = url;
+                  document.body.classList.add('notes-background-loaded');
+                  if (warning) warning.textContent = '';
+                  resolve();
+                  return;
+                }
+              }
+              URL.revokeObjectURL(url);
+              resolve();
+            };
+            probe.onerror = function () {
+              URL.revokeObjectURL(url);
+              reject(new Error('invalid image'));
+            };
+            probe.src = url;
+          });
+        });
+      }).catch(function () {
+        if (!current()) return;
+        clearNotesBackground();
+        if (warning) warning.textContent = 'Notes background is unreadable or invalid.';
+      }).then(function () {
+        if (current()) notesBackgroundTimer = window.setTimeout(function () {
+          refreshNotesBackground(generation);
+        }, 15000);
+      });
+    }
+
+    function syncNotesBackground() {
+      const active = selectedTab === 'NOTES';
+      if (active === notesBackgroundActive) return;
+      notesBackgroundActive = active;
+      notesBackgroundGeneration++;
+      if (notesBackgroundTimer !== null) window.clearTimeout(notesBackgroundTimer);
+      notesBackgroundTimer = null;
+      if (active) {
+        refreshNotesBackground(notesBackgroundGeneration);
+      } else {
+        clearNotesBackground();
+        const warning = document.getElementById('notesBackgroundWarning');
+        if (warning) warning.textContent = '';
+      }
+    }
+
     function formatAiCrewTabSummaryContent(data) {
       const aiCrewLog = getMergedLogByCategories(data.Logs, getAiCrewCategories(data));
       const synthetic = [];
@@ -6836,6 +6922,7 @@
       document.body.classList.toggle('notes-tab', selectedTab === 'NOTES');
       document.body.classList.toggle('flt-plan-tab', selectedTab === 'DTC');
       document.body.classList.toggle('efb-tab', selectedTab === 'EFB');
+      syncNotesBackground();
       if (helpOverlayOpen && helpOverlayLoadedTab !== selectedTab) {
         const titleEl = document.getElementById('helpOverlayTitle');
         if (titleEl) {
@@ -7073,7 +7160,15 @@
         efbDrawerMode = 'airport';
         efbSelectionFlowActive = false;
         tabBody.className = 'content mainContent';
-        tabBody.textContent = formatTabContent(displayData, selectedTab);
+        if (selectedTab === 'NOTES') {
+          const notesText = document.createElement('span');
+          notesText.className = 'notesText';
+          notesText.textContent = formatTabContent(displayData, selectedTab);
+          tabBody.textContent = '';
+          tabBody.appendChild(notesText);
+        } else {
+          tabBody.textContent = formatTabContent(displayData, selectedTab);
+        }
       }
       applyAutoAtaRecPulseUi();
       syncTabDrawCanvasWithMode();

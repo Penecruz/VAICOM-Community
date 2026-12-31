@@ -3836,6 +3836,52 @@ namespace VAICOM
                         return;
                     }
 
+                    if (path == "/okb/notes/background")
+                    {
+                        context.Response.Headers["Cache-Control"] = "no-store";
+                        try
+                        {
+                            string root = GetEfbChartsRootPath();
+                            foreach (string name in new[] { "notes.png", "notes.jpg" })
+                            {
+                                string file = Path.Combine(root, name);
+                                try
+                                {
+                                    using (FileStream stream = File.OpenRead(file))
+                                    {
+                                        var info = new FileInfo(file);
+                                        string etag = "\"" + name + "-" + info.LastWriteTimeUtc.Ticks.ToString("x")
+                                            + "-" + stream.Length.ToString("x") + "\"";
+                                        context.Response.Headers["ETag"] = etag;
+                                        if (string.Equals(context.Request.Headers["If-None-Match"], etag, StringComparison.Ordinal))
+                                        {
+                                            context.Response.StatusCode = 304;
+                                            context.Response.Close();
+                                            return;
+                                        }
+
+                                        using (var buffer = new MemoryStream())
+                                        {
+                                            stream.CopyTo(buffer);
+                                            WriteBinary(context.Response, buffer.ToArray(), GetEfbChartContentType(Path.GetExtension(file)));
+                                            return;
+                                        }
+                                    }
+                                }
+                                catch (FileNotFoundException) { }
+                                catch (DirectoryNotFoundException) { }
+                            }
+                            context.Response.StatusCode = 404;
+                            context.Response.Close();
+                        }
+                        catch
+                        {
+                            context.Response.StatusCode = 500;
+                            context.Response.Close();
+                        }
+                        return;
+                    }
+
                     // Prevent browser caches from bypassing the live Navigraph gate.
                     if (path == "/okb/efb/charts" || path == "/okb/efb/airports"
                         || path == "/okb/efb/chart" || path == "/okb/efb/navtile")

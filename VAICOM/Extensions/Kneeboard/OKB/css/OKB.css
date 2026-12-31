@@ -542,6 +542,48 @@ body.notes-tab .keywordsContent {
     max-height: 140px;
 }
 
+.notesBackground {
+    display: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+body.notes-tab .notesBackground[src] {
+    display: block;
+}
+
+body.notes-tab.notes-background-loaded .notesText {
+    color: #111;
+    background: rgba(255, 255, 255, 0.88);
+    white-space: pre-wrap;
+}
+
+body.night-mode.notes-tab.notes-background-loaded .notesText {
+    color: #dde6f0;
+    background: rgba(35, 44, 53, 0.9);
+}
+
+.notesBackgroundWarning {
+    display: none;
+    position: absolute;
+    z-index: 9;
+    right: 8px;
+    bottom: 8px;
+    padding: 5px 8px;
+    color: #fff;
+    background: #842d20;
+    font-size: 15px;
+    pointer-events: none;
+}
+
+body.notes-tab .notesBackgroundWarning:not(:empty) {
+    display: block;
+}
+
 body.efb-tab .tabPanel {
     flex: 1 1 auto !important;
 }
