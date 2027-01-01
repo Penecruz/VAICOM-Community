@@ -6,6 +6,13 @@ namespace VAICOM
     namespace Settings
     {
 
+        // Saved as a number in config.json, so only append new values.
+        public enum UiSkin
+        {
+            Standard,
+            F15EX,
+            Classic
+        }
 
         public partial class Config
         {
@@ -169,6 +176,7 @@ namespace VAICOM
             // about page
 
             public bool BetaTester;
+            public UiSkin UiSkin;
 
             // reset options
 
@@ -378,6 +386,7 @@ namespace VAICOM
 
                 AutomaticUpdateFinished = false,
                 BetaTester = true,
+                UiSkin = UiSkin.Standard,
                 Windowrestorelocation = new Point(20, 20),
                 Runningforthefirsttime = false,
                 ClientSendIP = "127.0.0.1",

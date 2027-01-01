@@ -332,6 +332,26 @@
     <Resource Include="Resources\Images\UI_2511_BG_PTT_NORM_xmas.png" />
     <Resource Include="Resources\Images\UI_2511_BG_PTT_SNGL_xmas.png" />
     <Resource Include="Resources\Images\UI_2511_BG_Reset_xmas.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_About_F15EX.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Config_F15EX.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Edit_F15EX.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Help_F15EX.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Prefs_F15EX.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_INV_F15EX.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_MULTI_F15EX.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_NORM_F15EX.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_SNGL_F15EX.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Reset_F15EX.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_About_old.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Config_old.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Edit_old.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Help_old.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Prefs_old.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_INV_old.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_MULTI_old.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_NORM_old.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_PTT_SNGL_old.png" />
+    <Resource Include="Resources\Images\UI_2511_BG_Reset_old.png" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Resources\Images\PTT_HOT_Left.png" />

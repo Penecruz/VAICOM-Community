@@ -201,6 +201,37 @@ namespace VAICOM
 
                 MessageBox.Show(message, caption, MessageBoxButton.OK, MessageBoxImage.Information);
             }
+
+            private void SetSkinButtonToolTip(object sender, EventArgs e)
+            {
+                UpdateSkinButtonToolTip();
+            }
+
+            private void CycleUiSkin(object sender, MouseButtonEventArgs e)
+            {
+                // Advance to the next skin (wrapping), save it, then redraw the backgrounds.
+                int skinCount = Enum.GetValues(typeof(Settings.UiSkin)).Length;
+                State.activeconfig.UiSkin = (Settings.UiSkin)(((int)State.activeconfig.UiSkin + 1) % skinCount);
+                Settings.ConfigFile.WriteConfigToFile(true);
+                UiSkinSource.Current.Refresh();
+                UpdateSkinButtonToolTip();
+                UI.Playsound.Gum_Soft();
+            }
+
+            private void UpdateSkinButtonToolTip()
+            {
+                string name;
+                switch (State.activeconfig.UiSkin)
+                {
+                    case Settings.UiSkin.F15EX: name = "F-15EX"; break;
+                    case Settings.UiSkin.Classic: name = "Classic"; break;
+                    default: name = "Standard"; break;
+                }
+
+                Skin_Button.ToolTip = string.IsNullOrEmpty(State.ConfigBackgroundVariant)
+                    ? "UI skin: " + name + " (click to change)"
+                    : "UI skin: " + name + " (a seasonal theme is currently shown instead)";
+            }
         }
     }
 }

@@ -41,7 +41,7 @@ namespace VAICOM
         public static string pluginversionnumber = "3.2.1"; // used by Theme (Special page)
         public static string vaminversion = "1.16";
         public static string defProfileName = "VAICOM for DCS World";
-        // Set to "" for standard VAICOM UI background images, or to a packaged event suffix such as "_xmas".
+        // Keep "" so the user's UI skin applies, or set a packaged event suffix such as "_xmas" to override it.
         public static string ConfigBackgroundVariant = "";
         // Add a new property to control Voice Access priority
         public static bool UseVoiceAccessPriority { get; set; } = false; // Default to unchecked

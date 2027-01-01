@@ -161,9 +161,13 @@ namespace VAICOM
                                 FileHandler.Root.DeleteConfigFolder();
                                 FileHandler.Root.CheckSubFolders();
                                 State.activeconfig = Settings.Configs.Defaultconfig;
+                                // Defaultconfig is a shared instance, so it can hold a skin picked earlier in this session.
+                                State.activeconfig.UiSkin = Settings.UiSkin.Standard;
                                 Settings.ConfigFile.WriteConfigToFile(false);
                                 State.activeconfig = Settings.ConfigFile.ReadConfigFromFile();
                                 State.activeconfig.Debugmode = true;
+                                UiSkinSource.Current.Refresh();
+                                UpdateSkinButtonToolTip();
                                 Log.Write("Config restored to default.", Static.Colors.Text);
                             }
                             catch
