@@ -162,7 +162,7 @@ namespace VAICOM
                                 FileHandler.Root.CheckSubFolders();
                                 State.activeconfig = Settings.Configs.Defaultconfig;
                                 // Defaultconfig is a shared instance, so it can hold a skin picked earlier in this session.
-                                State.activeconfig.UiSkin = Settings.UiSkin.Standard;
+                                State.activeconfig.UiSkin = Settings.UiSkin.F15EX;
                                 Settings.ConfigFile.WriteConfigToFile(false);
                                 State.activeconfig = Settings.ConfigFile.ReadConfigFromFile();
                                 State.activeconfig.Debugmode = true;

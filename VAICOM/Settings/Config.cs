@@ -176,7 +176,7 @@ namespace VAICOM
             // about page
 
             public bool BetaTester;
-            public UiSkin UiSkin;
+            public UiSkin UiSkin = UiSkin.F15EX;
 
             // reset options
 
@@ -386,7 +386,7 @@ namespace VAICOM
 
                 AutomaticUpdateFinished = false,
                 BetaTester = true,
-                UiSkin = UiSkin.Standard,
+                UiSkin = UiSkin.F15EX,
                 Windowrestorelocation = new Point(20, 20),
                 Runningforthefirsttime = false,
                 ClientSendIP = "127.0.0.1",

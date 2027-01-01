@@ -7,11 +7,11 @@
       "isbeta": false,
       "isdev": false,
       "productid": 1,
-      "releasedate": 20261230,
-      "version": 3213,
-      "versionstring": "3.2.1.3",
+      "releasedate": 20270101,
+      "version": 3214,
+      "versionstring": "3.2.1.4",
       "downloadurl": "https://raw.githubusercontent.com/Penecruz/VAICOM-Community/Development/VAICOM_Installer/Resources/VAICOMPRO.zip",
-      "releasenotes": "BETA 3.2.1.3 \n - VKB Go Retro mode for old school Cold War warriors. \n - VKB Polar grid layer for bullseye and user waypoints. \n - Experimental GameGUI hook to replace Export.lua Hook, turn on in Config tab of VAICOM UI. \n - Fix stupid file renaming check - sorry guys!"
+      "releasenotes": "BETA 3.2.1.4 \n - VKB Go Retro mode for old school Cold War warriors. \n - VKB Polar grid layer for bullseye and user waypoints. \n - Experimental GameGUI hook to replace Export.lua Hook, turn on in Config tab of VAICOM UI. \n - VKB add ability to place background image on Notes Tab if desired \n - Add UI Skin selection capability to About Tab!"
     }
   ]
 }
