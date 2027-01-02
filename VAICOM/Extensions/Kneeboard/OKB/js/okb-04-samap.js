@@ -6763,6 +6763,288 @@
       syncRangeToWrap();
     }
 
+    let lsoSelectedPass = '';
+    let lsoSelectedSession = '';
+
+    function loadLsoCoachingRules() {
+      const loader = window.OkbLsoCoachingRules;
+      if (!loader) return;
+      loader.load().then(function () { requestRender(); }, function () { requestRender(); });
+    }
+
+    function getLsoCoachingState() {
+      const loader = window.OkbLsoCoachingRules;
+      if (!loader) return { status: 'error', error: 'Coaching rule loader is unavailable.' };
+      const state = loader.getState();
+      if (state.status === 'idle') {
+        loadLsoCoachingRules();
+        return { status: 'loading' };
+      }
+      return state;
+    }
+
+    // Splits one shorthand group such as "(DR)IM" or "_SLOH_IC" into its marked symbols, or null if it is not shorthand.
+    function parseLsoGroup(group) {
+      const pattern = /(IM|IC|AR|IW|TL|BC|X)|(LLWD|LRWD|TMRD|NERD|NESA|3PTS|AFU|SLO|LUL|LUR|LIG|TMP|NEP|PPB|FTP|FTD|PIO|AA|WU|OS|US|DL|DR|LL|LR|LO|EG|H|F|W|\\|\/)|([()_\[\]])/y;
+      const found = [];
+      let pending = [], little = false, major = false, match;
+      while (pattern.lastIndex < group.length) {
+        if (!(match = pattern.exec(group))) return null;
+        if (match[1]) {
+          pending.forEach(function (item) { item.position = match[1]; });
+          pending = [];
+        } else if (match[2]) {
+          const item = { symbol: match[2], little: little, major: major, position: '' };
+          found.push(item); pending.push(item);
+        } else if (match[3] === '(') {
+          if (little) return null;
+          little = true;
+        } else if (match[3] === ')') {
+          if (!little) return null;
+          little = false;
+        } else if (match[3] === '_') major = !major;
+      }
+      if (little || major) return null;
+      return found.map(function (item) {
+        const text = item.little ? '(' + item.symbol + ')' : item.major ? '_' + item.symbol + '_' : item.symbol;
+        return { symbol: item.symbol, position: item.position, magnitude: item.little && item.major ? 'unknown' : item.little ? 'minor' : item.major ? 'excessive' : 'standard', text: text + item.position };
+      });
+    }
+
+    function getLsoRemarks(pass) {
+      const raw = String(pass.RawComment || '');
+      const match = pass.Source === 'LSO(M)' ? raw.match(/ PT - ([^\n]*)/) : raw.match(/GRADE\s*:\s*[^\s:]+\s*:([^\n]*)/i);
+      if (!match) return '';
+      return match[1].replace(/Foul deck|WIRE\s*#\s*\d+(\[[^\]]*\])?|\d-wire/gi, ' ').trim();
+    }
+
+    function getLsoTrends(passes) {
+      const symbols = {}, unread = [];
+      passes.forEach(function (pass, index) {
+        getLsoRemarks(pass).split(/\s+/).forEach(function (group) {
+          if (!group || /^(_?OK_?|\(OK\)|n\/a)$/i.test(group)) return;
+          const items = parseLsoGroup(group);
+          if (!items) { if (unread.indexOf(group) < 0) unread.push(group); return; }
+          items.forEach(function (item) {
+            const entry = symbols[item.symbol] || (symbols[item.symbol] = { symbol: item.symbol, passes: {}, marks: {} });
+            entry.passes[index] = true;
+            entry.marks[item.text] = (entry.marks[item.text] || 0) + 1;
+          });
+        });
+      });
+      const list = Object.keys(symbols).map(function (key) {
+        const entry = symbols[key];
+        return { symbol: key, count: Object.keys(entry.passes).length, marks: Object.keys(entry.marks).map(function (mark) { return mark + ' \u00d7' + entry.marks[mark]; }).join(', ') };
+      }).sort(function (a, b) { return b.count - a.count || a.symbol.localeCompare(b.symbol); });
+      return { list: list, unread: unread };
+    }
+
+    function tallyLso(passes, field) {
+      const counts = {};
+      passes.forEach(function (p) { const value = p[field] || 'Unknown'; counts[value] = (counts[value] || 0) + 1; });
+      return Object.keys(counts).map(function (key) { return key + ' \u00d7' + counts[key]; }).join(', ');
+    }
+
+    function getLsoObservations(pass) {
+      const raw = String(pass.RawComment || '');
+      const recognizable = pass.Source === 'LSO(M)' ? / PT - ([^\n]*)/.test(raw) : /GRADE\s*:\s*[^\s:]+\s*:([^\n]*)/i.test(raw);
+      const items = [], unread = [];
+      getLsoRemarks(pass).split(/\s+/).forEach(function (group) {
+        if (!group || /^(_?OK_?|\(OK\)|n\/a)$/i.test(group)) return;
+        const parsed = parseLsoGroup(group);
+        if (!parsed || !parsed.length) unread.push(group);
+        else items.push.apply(items, parsed);
+      });
+      return { items: items, complete: recognizable && !unread.length };
+    }
+
+    function lsoObservationWords(item) {
+      const deviations = { H: 'high', LO: 'low', F: 'fast', SLO: 'slow', LUL: 'lined up left', LUR: 'lined up right' };
+      const positions = { X: 'at the start', IM: 'in the middle', IC: 'in close', AR: 'at the ramp' };
+      const magnitude = { minor: 'slightly ', standard: '', excessive: 'significantly ', unknown: '' };
+      return (magnitude[item.magnitude] || '') + (deviations[item.symbol] || item.symbol) + ' ' + (positions[item.position] || item.position) + (item.magnitude === 'unknown' ? ' (magnitude unclear)' : '');
+    }
+
+    function lsoAdjustedSeverity(base, items) {
+      const adjustments = { minor: -1, standard: 0, excessive: 1, unknown: 0 };
+      const adjustment = Math.max.apply(null, items.map(function (item) { return adjustments[item.magnitude]; }));
+      const safetyFloor = items.some(function (item) { return item.symbol === 'LO' && (item.position === 'IC' || item.position === 'AR'); }) ? 4 : 1;
+      return Math.max(safetyFloor, Math.min(5, base + adjustment));
+    }
+
+    function buildLsoAssessment(passes, rules, esc, state) {
+      let html = '<h4>Approach assessment</h4>';
+      if (!rules || !Array.isArray(rules.feedback) || !Array.isArray(rules.patterns)) {
+        if (state && state.status === 'loading') return html + '<p>Loading coaching rules...</p>';
+        return html + '<p class="lsoError">Coaching rules unavailable; assessment could not be generated.' + (state && state.error ? ' ' + esc(state.error) : '') + '</p><button data-lso-action="retry-coaching">Retry coaching rules</button>';
+      }
+      const observations = passes.map(getLsoObservations);
+      const candidates = [];
+      const positions = { Start: 'X', Middle: 'IM', InClose: 'IC', AtRamp: 'AR' };
+      const category = { H: 'Glideslope', LO: 'Glideslope', TMRD: 'Glideslope', FTP: 'Glideslope', FTD: 'Glideslope', F: 'AOA', SLO: 'AOA', LUL: 'Lineup', LUR: 'Lineup', DL: 'Lineup', DR: 'Lineup', AA: 'Lineup', WU: 'Approach Geometry', OS: 'Approach Geometry', US: 'Approach Geometry' };
+      const matching = function (items, symbol, position) {
+        return items.filter(function (item) { return item.symbol === symbol && item.position === position; });
+      };
+      rules.patterns.filter(function (rule) { return rule.Enabled; }).forEach(function (rule) {
+        const steps = Object.keys(positions).filter(function (key) { return rule[key]; }).map(function (key) { return { symbol: rule[key], position: positions[key] }; });
+        const matches = observations.map(function (pass, index) {
+          const found = steps.map(function (step) { return matching(pass.items, step.symbol, step.position); });
+          return found.every(function (items) { return items.length; }) ? { index: index, items: [].concat.apply([], found) } : null;
+        }).filter(Boolean);
+        if (matches.length < 2) return;
+        let safety = steps.some(function (step) { return step.symbol === 'LO' && (step.position === 'IC' || step.position === 'AR'); });
+        let safetySeverity = 0;
+        const extraPositions = [], extraAdvice = [];
+        const last = steps[steps.length - 1];
+        if (rule.Category === 'Glideslope' && last && last.symbol === 'LO') {
+          ['IC', 'AR'].forEach(function (position) {
+            if (['X', 'IM', 'IC', 'AR'].indexOf(position) <= ['X', 'IM', 'IC', 'AR'].indexOf(last.position)) return;
+            const safetyRule = rules.feedback.find(function (item) { return item.Enabled && item.Deviation === 'LO' && item.Position === position; });
+            if (!safetyRule) return;
+            const later = matches.map(function (match) { return matching(observations[match.index].items, 'LO', position); });
+            if (!later.every(function (items) { return items.length; })) return;
+            later.forEach(function (items, index) { matches[index].items.push.apply(matches[index].items, items); });
+            safety = true;
+            safetySeverity = Math.max(safetySeverity, lsoAdjustedSeverity(safetyRule.Severity, [].concat.apply([], later)));
+            extraPositions.push(position === 'IC' ? 'in close' : 'at the ramp');
+            extraAdvice.push(safetyRule.SuggestedFix);
+          });
+        }
+        const items = [].concat.apply([], matches.map(function (match) { return match.items; }));
+        candidates.push({ rule: rule, category: rule.Category, count: matches.length, matches: matches.map(function (match) { return match.items; }), items: items, severity: Math.max(safetySeverity, lsoAdjustedSeverity(rule.Severity, items)), safety: safety, specificity: steps.length + extraPositions.length, pattern: true, extraPositions: extraPositions, extraAdvice: extraAdvice });
+      });
+      rules.feedback.filter(function (rule) { return rule.Enabled; }).forEach(function (rule) {
+        const matches = observations.map(function (pass) { return matching(pass.items, rule.Deviation, rule.Position); }).filter(function (items) { return items.length; });
+        const safety = rule.Deviation === 'LO' && (rule.Position === 'IC' || rule.Position === 'AR');
+        if (matches.length < 2 && !(safety && matches.length)) return;
+        const items = [].concat.apply([], matches);
+        candidates.push({ rule: rule, category: category[rule.Deviation] || rule.Deviation, count: matches.length, matches: matches, items: items, severity: lsoAdjustedSeverity(rule.Severity, items), safety: safety, specificity: 1, pattern: false });
+      });
+      candidates.sort(function (a, b) { return Number(b.safety) - Number(a.safety) || b.severity - a.severity || b.specificity - a.specificity || b.count - a.count || String(a.rule.ID).localeCompare(String(b.rule.ID)); });
+      const selected = [];
+      const areas = function (entry) {
+        const result = {};
+        result[entry.category] = true;
+        entry.items.forEach(function (item) { result[category[item.symbol] || item.symbol] = true; });
+        return result;
+      };
+      candidates.forEach(function (candidate) {
+        const candidateAreas = areas(candidate);
+        if (selected.length < 2 && !selected.some(function (entry) {
+          const existingAreas = areas(entry);
+          return Object.keys(candidateAreas).some(function (area) { return existingAreas[area]; });
+        })) selected.push(candidate);
+      });
+      if (!selected.length) {
+        const allComplete = observations.every(function (pass) { return pass.complete; });
+        const repeated = getLsoTrends(passes).list.some(function (trend) { return trend.count > 1; });
+        const noSignificantMarks = observations.every(function (pass) {
+          return pass.items.every(function (item) {
+            const rule = rules.feedback.find(function (entry) { return entry.Enabled && entry.Deviation === item.symbol && entry.Position === item.position; });
+            return rule && item.magnitude !== 'excessive' && item.magnitude !== 'unknown' && lsoAdjustedSeverity(rule.Severity, [item]) < 3;
+          });
+        });
+        const cleanGrades = passes.every(function (pass) { return /^(OK|_OK_)$/.test(String(pass.Grade || '').trim()) && !/bolter/i.test(String(pass.Wire || '')); });
+        if (passes.length < 2 || !allComplete) return html + '<p>Not enough interpretable data for a CQ assessment yet.</p>';
+        return html + (cleanGrades && !repeated && noSignificantMarks ? '<p>Good solid session with no major trends.</p>' : '<p>No repeated coaching patterns identified. Review the grades and LSO comments for other observations.</p>');
+      }
+      if (observations.some(function (pass) { return !pass.complete; })) html += '<p>Some comments could not be fully interpreted; review the original LSO comments.</p>';
+      const severityNames = ['', 'Minor', 'Moderate', 'Significant', 'Serious', 'Critical'];
+      selected.forEach(function (entry, index) {
+        const counts = {};
+        entry.matches.forEach(function (items) {
+          const seen = {};
+          items.forEach(function (item) { seen[lsoObservationWords(item)] = true; });
+          Object.keys(seen).forEach(function (key) { counts[key] = (counts[key] || 0) + 1; });
+        });
+        const details = Object.keys(counts).map(function (key) { return key + ' (' + counts[key] + (counts[key] === 1 ? ' pass)' : ' passes)'); }).join('; ');
+        const rule = entry.rule;
+        html += '<section class="lsoAssessment"><h5>' + (index === 0 ? 'Primary observation' : 'Secondary observation') + ': <span class="lsoSeverity lsoSeverity-' + entry.severity + '" aria-hidden="true"></span>' + esc(entry.category) + ' control &mdash; ' + esc(severityNames[entry.severity]) + '</h5>'
+          + '<p>' + esc(entry.pattern ? rule.ScriptedFeedback : rule.Title + '.') + (entry.extraPositions && entry.extraPositions.length ? ' A low condition was also noted ' + esc(entry.extraPositions.join(' and ')) + ' on each of these passes.' : '') + ' <strong>' + entry.count + ' of ' + passes.length + (passes.length === 1 ? ' pass' : ' passes') + (entry.count === 1 ? ' (review)' : '') + '.</strong></p>'
+          + '<p>Observed: ' + esc(details) + '.</p>'
+          + '<p><strong>Possible cause</strong><br>' + esc(rule.PossibleCause) + '</p>'
+          + '<p><strong>Recommended improvement</strong><br>' + esc(rule.SuggestedFix) + (entry.extraAdvice && entry.extraAdvice.length ? ' ' + esc(entry.extraAdvice.join(' ')) : '') + '</p></section>';
+      });
+      html += '<h4>Next pass focus</h4><p><strong>' + esc(selected[0].category) + ' stability</strong><br>' + esc(selected[0].rule.SuggestedFix) + '</p>';
+      return html;
+    }
+
+    function buildLsoDebrief(session, passes, esc) {
+      const own = passes.filter(function (p) { return p.SessionId === session.Id; });
+      let html = '<h3>LSO CQ Debrief</h3><p>CQ ' + esc((session.Id || '').slice(0, 8)) + ' \u00b7 ' + esc(session.MissionDateTime) + ' \u00b7 ' + esc(session.DayNight) + ' \u00b7 ' + esc(session.Status) + '</p>';
+      if (!own.length) return html + '<p>No passes recorded in this CQ yet.</p>';
+      // Keep sources separate and coach from the source with the most assessments; the latest breaks ties.
+      const sources = ['LSO', 'LSO(M)'].map(function (source) {
+        const group = own.filter(function (p) { return (p.Source || 'LSO') === source; });
+        return { source: source, count: group.length, last: own.lastIndexOf(group[group.length - 1]) };
+      }).filter(function (entry) { return entry.count; }).sort(function (a, b) { return b.count - a.count || b.last - a.last; });
+      const coachingSource = sources.length ? sources[0].source : '';
+      if (sources.length > 1) html += '<p>Coaching uses ' + esc(coachingSource) + ' (' + sources[0].count + ' assessments); sources are not combined. The source with the most assessments is used; the latest breaks ties.</p>';
+      ['LSO', 'LSO(M)'].forEach(function (source) {
+        const group = own.filter(function (p) { return (p.Source || 'LSO') === source; });
+        if (!group.length) return;
+        const trends = getLsoTrends(group);
+        const describe = function (t) { return '<li><strong>' + esc(t.symbol) + '</strong> \u2013 ' + t.count + ' of ' + group.length + ' passes: ' + esc(t.marks) + '</li>'; };
+        const repeated = trends.list.filter(function (t) { return t.count > 1; });
+        const coachingState = getLsoCoachingState();
+        html += '<h4>' + source + ' \u00b7 ' + group.length + (group.length === 1 ? ' pass' : ' passes') + '</h4>'
+          + '<p>Grades: ' + esc(tallyLso(group, 'Grade')) + '<br>Wires: ' + esc(tallyLso(group, 'Wire')) + '</p>'
+          + '<p>Trends (2 or more passes):</p>' + (repeated.length ? '<ul>' + repeated.map(describe).join('') + '</ul>' : '<p>None yet.</p>')
+          + (source === coachingSource ? buildLsoAssessment(group, coachingState.data, esc, coachingState) : '');
+      });
+      return html;
+    }
+
+    function renderLso(data, host) {
+      const model = data.Lso || {};
+      const sessions = Array.isArray(model.Sessions) ? model.Sessions : [];
+      const passes = Array.isArray(model.Passes) ? model.Passes : [];
+      const active = sessions.find(function (s) { return s.Status === 'Active'; });
+      const chosen = passes.find(function (p) { return p.Id === lsoSelectedPass; });
+      const session = sessions.find(function (s) { return s.Id === lsoSelectedSession; });
+      if (!chosen) lsoSelectedPass = '';
+      if (!session) lsoSelectedSession = '';
+      const scroll = host.scrollTop;
+      const esc = function (value) { return escapeHtml(value).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); };
+      host.innerHTML = '<div class="lsoToolbar"><button data-lso-action="start" ' + (active || !(data.Server && data.Server.ModuleConnected) ? 'disabled' : '') + '>Start CQ</button> '
+        + '<button data-lso-action="end" ' + (!active ? 'disabled' : '') + '>End CQ</button> '
+        + '<button data-lso-action="export">Export JSON</button> <button data-lso-action="clear">Clear history</button></div>'
+        + '<div class="lsoContent"><p>' + (active ? 'CQ active' : 'No active CQ') + ' · Select a CQ session for its debrief</p>'
+        + (model.Error ? '<p class="lsoError">' + esc(model.Error) + '</p>' : '')
+        + '<h3>Sessions</h3><button data-lso-action="delete-session" ' + (!session || session.Status === 'Active' ? 'disabled' : '') + ' title="End an active CQ before deleting it">Clear selected session</button><div class="lsoTableWrap"><table><thead><tr><th>Event</th><th>Time</th><th>Aircraft</th><th>Carrier</th><th>Day/night</th><th>Status</th></tr></thead><tbody>'
+        + sessions.slice().reverse().map(function (s) { return '<tr class="lsoPass' + (s.Id === lsoSelectedSession ? ' selected' : '') + '" data-lso-session="' + esc(s.Id) + '"><td>' + esc('CQ ' + (s.Id || '').slice(0, 8)) + '</td><td>' + esc(s.MissionDateTime) + '</td><td>' + esc(s.Aircraft) + '</td><td>' + esc(s.Carrier) + '</td><td>' + esc(s.DayNight) + '</td><td>' + esc(s.Status) + '</td></tr>'; }).join('')
+        + '</tbody></table></div><h3>Passes</h3><button data-lso-action="delete-pass" ' + (!chosen || chosen.SessionId ? 'disabled' : '') + ' title="CQ passes can only be cleared with their session">Clear selected pass</button><div class="lsoTableWrap"><table><thead><tr><th>Time</th><th>Modex</th><th>Aircraft</th><th>Carrier</th><th>Grade</th><th>Wire</th><th>Event</th></tr></thead><tbody>'
+        + passes.slice().reverse().map(function (p) { return '<tr class="lsoPass' + (p.Id === lsoSelectedPass ? ' selected' : '') + '" data-lso-pass="' + esc(p.Id) + '"><td>' + esc(p.MissionDateTime) + '</td><td>' + esc(p.Modex || 'Unknown') + '</td><td>' + esc(p.Aircraft) + '</td><td>' + esc(p.Carrier) + '</td><td>' + esc((p.Grade || 'Unknown') + (p.Source === 'LSO(M)' ? ' (M)' : '')) + '</td><td>' + esc(p.Wire) + '</td><td>' + esc(p.SessionId ? 'CQ ' + p.SessionId.slice(0, 8) : (p.Event || 'Unknown')) + '</td></tr>'; }).join('')
+        + '</tbody></table></div>' + (chosen ? '<h3>LSO Comments</h3><pre>' + esc(chosen.RawComment) + '</pre>' : '')
+        + (session ? buildLsoDebrief(session, passes, esc) : '') + '</div>';
+      host.scrollTop = scroll;
+      host.onclick = async function (event) {
+        const row = event.target.closest('[data-lso-pass]');
+        if (row) { const id = row.getAttribute('data-lso-pass'); lsoSelectedPass = lsoSelectedPass === id ? '' : id; renderLso(data, host); return; }
+        const sessionRow = event.target.closest('[data-lso-session]');
+        if (sessionRow) { const id = sessionRow.getAttribute('data-lso-session'); lsoSelectedSession = lsoSelectedSession === id ? '' : id; renderLso(data, host); return; }
+        const button = event.target.closest('[data-lso-action]');
+        if (!button || button.disabled) return;
+        const action = button.getAttribute('data-lso-action');
+        if (action === 'retry-coaching') { loadLsoCoachingRules(); renderLso(data, host); return; }
+        if (action === 'export') {
+          const blob = new Blob([JSON.stringify({ Sessions: sessions, Passes: passes }, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = 'lso-history.json'; link.click(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000); return;
+        }
+        if (action === 'clear' && !window.confirm('Permanently clear all LSO sessions and passes? Export first if needed.')) return;
+        const id = action === 'delete-session' ? (session && session.Id) : action === 'delete-pass' ? (chosen && chosen.Id) : '';
+        if (action === 'delete-session' && (!id || !window.confirm('Permanently clear this CQ session and all its passes? Export first if needed.'))) return;
+        if (action === 'delete-pass' && (!id || !window.confirm('Permanently clear this pass? Export first if needed.'))) return;
+        button.disabled = true;
+        try {
+          const response = await fetch('/okb/lso/action?action=' + encodeURIComponent(action) + (id ? '&id=' + encodeURIComponent(id) : ''), { method: 'POST', cache: 'no-store' });
+          const result = await response.json();
+          if (result.history) { data.Lso = result.history; renderLso(data, host); }
+          if (!response.ok) setStatus((result.history && result.history.Error) || 'LSO action failed', 'warning');
+        } catch (e) { setStatus('LSO action failed: ' + String(e), 'warning'); button.disabled = false; }
+      };
+    }
+
     function renderTabs(data) {
       const tabsEl = document.getElementById('tabs');
       tabsEl.innerHTML = '';
@@ -6922,6 +7204,7 @@
       document.body.classList.toggle('notes-tab', selectedTab === 'NOTES');
       document.body.classList.toggle('flt-plan-tab', selectedTab === 'DTC');
       document.body.classList.toggle('efb-tab', selectedTab === 'EFB');
+      document.body.classList.toggle('lso-tab', selectedTab === 'LSO/CVN');
       syncNotesBackground();
       if (helpOverlayOpen && helpOverlayLoadedTab !== selectedTab) {
         const titleEl = document.getElementById('helpOverlayTitle');
@@ -6949,7 +7232,10 @@
         disposeOpenFreeMapInstances();
       }
 
-      if (selectedTab === 'DTC') {
+      if (selectedTab === 'LSO/CVN') {
+        tabBody.className = 'content mainContent lsoPanel';
+        renderLso(displayData, tabBody);
+      } else if (selectedTab === 'DTC') {
         activeDtcSelection = getActiveFlightPlanSelection(displayData);
         tabBody.className = 'content mainContent fltPlanContent';
         tabBody.innerHTML = formatDtcTabContentHtml(displayData);
@@ -7186,7 +7472,7 @@
         ? formatAiCrewPhaseLabel(displayData.AiCrewPhase)
         : '';
       const keywordPanelEl = document.getElementById('keywordPanel');
-      if (selectedTab === 'DTC' || selectedTab === 'EFB') {
+      if (selectedTab === 'DTC' || selectedTab === 'EFB' || selectedTab === 'LSO/CVN') {
         if (keywordPanelEl) keywordPanelEl.style.display = 'none';
       } else {
         if (keywordPanelEl) keywordPanelEl.style.display = 'flex';

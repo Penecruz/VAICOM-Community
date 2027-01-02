@@ -305,6 +305,7 @@ namespace VAICOM
                 public string id;
                 public string playerusername;
                 public string playercallsign;
+                public string playermodex;
                 public string playercoalition;
                 public int playerunitid;
                 public string playerunitcat;
@@ -400,6 +401,7 @@ namespace VAICOM
                 public string id;
                 public string playerusername;
                 public string playercallsign;
+                public string playermodex;
                 public string playercoalition;
                 public int playerunitid;
                 public string playerunitcat;

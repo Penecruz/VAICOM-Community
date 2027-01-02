@@ -1,4 +1,4 @@
-﻿-- VAICOM experimental transport pipe without the need for hooking at export.lua
+-- VAICOM experimental transport pipe without the need for hooking at export.lua
 -- Thanks to the guys @SRS for the idea of bypassing the export.lua hook and using the GameGUI transport directly.
 local function report(message)
     log.write("VAICOM", log.ERROR, "GameGUI transport: " .. tostring(message))
@@ -46,6 +46,38 @@ function callbacks.onSimulationStop()
     local stopped, err = pcall(transport.Stop, transport)
     if not stopped then report("stop failed: " .. tostring(err)) end
     log.write("VAICOM", log.INFO, "GameGUI transport stopped")
+end
+
+-- Moose Airboss shows each pilot their own debrief on screen, so grades need no mission script changes.
+do
+    local sender
+
+    local function send(payload)
+        if not sender then
+            if not string.find(package.path, ".\\LuaSocket\\?.lua", 1, true) then
+                package.path = package.path .. ";.\\LuaSocket\\?.lua;"
+            end
+            if not string.find(package.cpath, ".\\LuaSocket\\?.dll", 1, true) then
+                package.cpath = package.cpath .. ";.\\LuaSocket\\?.dll;"
+            end
+            local udp = assert(require("socket").udp())
+            assert(udp:setpeername("127.0.0.1", 33492))
+            udp:settimeout(0)
+            sender = udp
+        end
+        assert(sender:send("vaicom.lso.probe " .. net.lua2json(payload)))
+    end
+
+    -- Returns nothing so DCS and other hooks still handle the message.
+    function callbacks.onTriggerMessage(message)
+        local ok, err = pcall(function()
+            local text = tostring(message)
+            -- Only the final debrief, e.g. "LSO: OK 4.0 PT - (F)X  3-wire" or "LSO: WOFD n/a PT - Foul deck".
+            if not (string.find(text, "^LSO: [^\n]- %-?%d+%.%d PT %- ") or string.find(text, "^LSO: [^\n]- n/a PT %- ")) then return end
+            send({ event = "moose_grade", attribution = "local_player", comment = string.sub(text, 1, 1500) })
+        end)
+        if not ok then report("LSO grade capture failed: " .. tostring(err)) end
+    end
 end
 
 DCS.setUserCallbacks(callbacks)

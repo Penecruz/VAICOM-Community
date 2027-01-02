@@ -621,6 +621,27 @@ body.efb-tab .keywordsPanel {
     display: none !important;
 }
 
+body.lso-tab .tabPanel { flex: 1 1 auto !important; }
+body.lso-tab .tabKeywordDivider, body.lso-tab .keywordsPanel { display: none !important; }
+body.lso-tab #tabBody { overflow: auto; padding: 0; }
+.lsoToolbar { position: sticky; top: 0; z-index: 3; padding: 8px; background: #dce3e9; }
+body.night-mode .lsoToolbar { background: #263441; }
+.lsoToolbar button { margin: 2px; }
+.lsoContent { padding: 8px; min-width: 0; }
+.lsoTableWrap { max-width: 100%; overflow-x: auto; }
+.lsoContent table { width: 100%; min-width: 680px; table-layout: fixed; border-collapse: collapse; font-size: 0.8em; }
+.lsoContent th, .lsoContent td { border: 1px solid #8797a6; padding: 4px; text-align: left; overflow-wrap: anywhere; }
+.lsoPass { cursor: pointer; }
+.lsoPass.selected { background: #9db8ce; color: #102033; }
+.lsoContent pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.lsoError { color: #c33; font-weight: bold; }
+.lsoAssessment h5 { margin-bottom: 0.4em; font-size: 1em; }
+.lsoSeverity { display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.5em; border-radius: 50%; background: #74828e; }
+.lsoSeverity-2 { background: #448e53; }
+.lsoSeverity-3 { background: #d18816; }
+.lsoSeverity-4 { background: #d65b22; }
+.lsoSeverity-5 { background: #c63131; }
+
 @media (orientation: landscape) {
     .kneeLayout {
         display: flex;

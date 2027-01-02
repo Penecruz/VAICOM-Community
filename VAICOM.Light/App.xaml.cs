@@ -43,6 +43,16 @@ namespace VAICOM.Light
 
             DcsClient.ResetStateValues();
 
+            try
+            {
+                string setting = Path.Combine(State.VA_APPS, VAICOM.Static.AppData.RootFolder, VAICOM.Static.AppData.SubFolders["config"], "lso-enabled.setting");
+                State.activeconfig.OpenKneeboard_LsoEnabled = File.Exists(setting) && File.ReadAllText(setting).Trim() == "1";
+            }
+            catch (Exception ex)
+            {
+                State.activeconfig.OpenKneeboard_LsoEnabled = false;
+                Log.Write("LSO setting could not be loaded: " + ex.Message, VAICOM.Static.Colors.Warning);
+            }
             State.activeconfig.OpenKneeboard_Out = true;
             State.activeconfig.OpenKneeboard_Out_Port = 7779;
             State.activeconfig.OpenKneeboard_Out_AllowLan = false;

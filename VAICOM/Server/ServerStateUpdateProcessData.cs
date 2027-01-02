@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using VAICOM.Extensions.AOCS;
+using VAICOM.Extensions.Kneeboard;
 using VAICOM.Extensions.RIO;
 using VAICOM.PushToTalk;
 using VAICOM.Static;
@@ -307,8 +308,17 @@ namespace VAICOM
                 ValidateDcsModule(true); // true = silent
                 if (!State.moduleConnected)
                 {
+                    OpenKneeboardBridge.InterruptLsoSession();
                     Log.Write("Module validation failed. Unable to connect to module.", Colors.Warning);
                     return; // Exit early if module validation fails
+                }
+
+                // Detect same-title restarts even when no OKB client is polling.
+                if (State.previousstate != null && State.currentstate != null &&
+                    ((!string.IsNullOrWhiteSpace(State.previousstate.sortie) && !string.IsNullOrWhiteSpace(State.currentstate.sortie) && State.previousstate.sortie != State.currentstate.sortie) ||
+                     (State.previousstate.timer >= 0 && State.currentstate.timer >= 0 && State.previousstate.timer - State.currentstate.timer > 5)))
+                {
+                    OpenKneeboardBridge.InterruptLsoSession();
                 }
 
                 // PTT configuration and activate AIRIO if conditions are met

@@ -146,6 +146,7 @@ namespace VAICOM.Light
             AllowLanAccessCheckBox.IsChecked = State.activeconfig.OpenKneeboard_Out_AllowLan;
             AutoBrowseCheckBox.IsChecked = State.activeconfig.OpenKneeboard_AutoBrowse;
             EnableEfbTabCheckBox.IsChecked = State.activeconfig.OpenKneeboard_EfbEnabled;
+            EnableLsoTabCheckBox.IsChecked = State.activeconfig.OpenKneeboard_LsoEnabled;
         }
 
         private static void PersistConfig()
@@ -417,6 +418,22 @@ namespace VAICOM.Light
             PersistConfig();
             SetActionStatus("Auto Browse disabled.");
         }
+
+        private void SaveLsoSetting(bool enabled)
+        {
+            if (State.activeconfig == null) return;
+            State.activeconfig.OpenKneeboard_LsoEnabled = enabled;
+            try
+            {
+                string folder = System.IO.Path.Combine(State.VA_APPS, VAICOM.Static.AppData.RootFolder, VAICOM.Static.AppData.SubFolders["config"]);
+                System.IO.Directory.CreateDirectory(folder);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "lso-enabled.setting"), enabled ? "1" : "0");
+            }
+            catch (Exception ex) { SetActionStatus("LSO setting could not be saved: " + ex.Message); }
+        }
+
+        private void EnableLsoTabCheckBox_Checked(object sender, RoutedEventArgs e) { SaveLsoSetting(true); }
+        private void EnableLsoTabCheckBox_Unchecked(object sender, RoutedEventArgs e) { SaveLsoSetting(false); }
 
         private void EnableEfbTabCheckBox_Checked(object sender, RoutedEventArgs e)
         {

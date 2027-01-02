@@ -341,6 +341,13 @@ namespace VAICOM
 
                     Extensions.Kneeboard.OpenKneeboardBridge.AppendRawServerMessage(trimmed);
 
+                    // Grade processing is independent of the optional raw diagnostic display.
+                    if (trimmed.StartsWith("vaicom.lso.probe ", StringComparison.Ordinal))
+                    {
+                        Extensions.Kneeboard.OpenKneeboardBridge.ProcessLsoPacket(trimmed.Substring("vaicom.lso.probe ".Length));
+                        return;
+                    }
+
                     if (DetectAH64State(trimmed))
                     {
                         return;

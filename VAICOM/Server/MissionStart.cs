@@ -57,6 +57,7 @@ namespace VAICOM
 
             public static void InitNewMission()
             {
+                OpenKneeboardBridge.InterruptLsoSession();
                 Log.Write("Initializing new mission...", Colors.Text);
 
                 State.allowairioswitching = false;

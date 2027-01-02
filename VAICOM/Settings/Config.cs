@@ -101,6 +101,7 @@ namespace VAICOM
             public bool OpenKneeboard_FocusSwitchEnabled;
             public bool OpenKneeboard_Out_AllowLan;
             public int OpenKneeboard_Out_Port;
+            public bool OpenKneeboard_LsoEnabled;
             public bool OpenKneeboard_EfbEnabled;
             public string OpenKneeboard_EfbAuthBlob;
             public string OpenKneeboard_EfbClientBlob;
@@ -318,6 +319,7 @@ namespace VAICOM
                 OpenKneeboard_FocusSwitchEnabled = false,
                 OpenKneeboard_Out_AllowLan = false,
                 OpenKneeboard_Out_Port = 7779,
+                OpenKneeboard_LsoEnabled = false,
                 OpenKneeboard_EfbEnabled = false,
                 OpenKneeboard_EfbAuthBlob = "",
                 OpenKneeboard_EfbClientBlob = "",

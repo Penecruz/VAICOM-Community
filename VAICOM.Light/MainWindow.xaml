@@ -124,6 +124,7 @@
                             </CheckBox.RenderTransform>
                         </CheckBox>
                         <CheckBox Grid.Row="5" x:Name="EnableEfbTabCheckBox" Content="Enable EFB Tab" Checked="EnableEfbTabCheckBox_Checked" Unchecked="EnableEfbTabCheckBox_Unchecked" Margin="0,3,16,27" RenderTransformOrigin="0.495,1" Grid.ColumnSpan="3" />
+                        <CheckBox Grid.Row="5" Grid.Column="1" x:Name="EnableLsoTabCheckBox" Content="Enable LSO/CVN Tab" Checked="EnableLsoTabCheckBox_Checked" Unchecked="EnableLsoTabCheckBox_Unchecked" Margin="0,3,0,27" />
 
                         <StackPanel Grid.Row="6" Orientation="Horizontal" VerticalAlignment="Center" Grid.ColumnSpan="3" Height="48">
                             <Image Source="pack://application:,,,/VAICOM.Light;component/Resources/Images/Navigraph_Logo_tx.png" Width="48" Height="48" Margin="0,0,12,0" />

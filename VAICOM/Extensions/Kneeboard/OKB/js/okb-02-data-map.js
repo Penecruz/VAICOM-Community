@@ -3025,6 +3025,7 @@
 
     function getVisibleTabs(data) {
       const tabs = TABS.slice(0);
+      if (data && data.Lso && data.Lso.Enabled) tabs[tabs.indexOf('AOCS')] = 'LSO/CVN';
       const efb = (data && data.Efb) || {};
       if (efb && efb.FeatureEnabled) {
         const existingIndex = tabs.indexOf('EFB');
@@ -5061,7 +5062,7 @@
     }
 
     function applyCurrentTabKeywordsSplit() {
-      if (selectedTab === 'DTC' || selectedTab === 'EFB') {
+      if (selectedTab === 'DTC' || selectedTab === 'EFB' || selectedTab === 'LSO/CVN') {
         const tabPanel = document.querySelector('.tabPanel');
         const keywordPanel = document.getElementById('keywordPanel');
         if (tabPanel) tabPanel.style.flex = '1 1 auto';

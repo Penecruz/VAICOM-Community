@@ -347,6 +347,14 @@ namespace VAICOM
                 }
             }
 
+            private void OpenKneeboardLsoOn(object sender, RoutedEventArgs e) { State.activeconfig.OpenKneeboard_LsoEnabled = true; }
+            private void OpenKneeboardLsoOff(object sender, RoutedEventArgs e) { State.activeconfig.OpenKneeboard_LsoEnabled = false; }
+            private void SetCurrentValueOpenKneeboardLso(object sender, EventArgs e)
+            {
+                CheckBox checkbox = sender as CheckBox;
+                if (checkbox != null) { checkbox.IsEnabled = true; checkbox.IsChecked = State.activeconfig.OpenKneeboard_LsoEnabled; }
+            }
+
             private void OpenKneeboardAutoBrowseOn(object sender, RoutedEventArgs e) { State.activeconfig.OpenKneeboard_AutoBrowse = true; }
             private void OpenKneeboardAutoBrowseOff(object sender, RoutedEventArgs e) { State.activeconfig.OpenKneeboard_AutoBrowse = false; }
             private void SetCurrentValueOpenKneeboardAutoBrowse(object sender, EventArgs e)

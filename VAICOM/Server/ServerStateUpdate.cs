@@ -446,6 +446,7 @@ namespace VAICOM
                     State.currentstate.id = serverMessage.id;
                     State.currentstate.playerusername = serverMessage.playerusername;
                     State.currentstate.playercallsign = serverMessage.playercallsign;
+                    State.currentstate.playermodex = serverMessage.playermodex;
                     State.currentstate.playercoalition = serverMessage.playercoalition;
                     State.currentstate.playerunitid = serverMessage.playerunitid;
                     State.currentstate.playerunitcat = serverMessage.playerunitcat;

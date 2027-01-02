@@ -667,6 +667,12 @@
   <data name="OKB_SamThreatRanges_JSON" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Extensions\Kneeboard\OKB\assets\OKB-SamThreatRanges.json;System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089;utf-8</value>
   </data>
+  <data name="OKB_LsoCoachingRules_JSON" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Extensions\Kneeboard\OKB\assets\OKB-LsoCoachingRules.json;System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089;utf-8</value>
+  </data>
+  <data name="OKB_LsoCoachingRules_JS" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Extensions\Kneeboard\OKB\js\okb-lso-coaching-rules.js;System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089;utf-8</value>
+  </data>
     <data name="OKB_Out_Index_HTML" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Extensions\Kneeboard\OKB\OKB.html;System.String, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089;utf-8</value>
   </data>

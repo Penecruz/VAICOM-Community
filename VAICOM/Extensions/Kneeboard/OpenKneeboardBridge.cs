@@ -177,6 +177,7 @@ namespace VAICOM
                     public string CurrentStateAircraft;
                     public string CurrentStatePlayerUsername;
                     public string CurrentStatePlayerCallsign;
+                    public string CurrentStatePlayerModex;
                     public string CurrentStatePlayerCoalition;
                     public string CurrentStateMissionTitle;
                     public string CurrentStateMissionBriefing;
@@ -252,6 +253,7 @@ namespace VAICOM
                     snapshot.CurrentStateAircraft = snapshot.CurrentStateAircraft ?? "";
                     snapshot.CurrentStatePlayerUsername = snapshot.CurrentStatePlayerUsername ?? "";
                     snapshot.CurrentStatePlayerCallsign = snapshot.CurrentStatePlayerCallsign ?? "";
+                    snapshot.CurrentStatePlayerModex = snapshot.CurrentStatePlayerModex ?? "";
                     snapshot.CurrentStatePlayerCoalition = snapshot.CurrentStatePlayerCoalition ?? "";
                     snapshot.CurrentStateMissionTitle = snapshot.CurrentStateMissionTitle ?? "";
                     snapshot.CurrentStateMissionBriefing = snapshot.CurrentStateMissionBriefing ?? "";
@@ -286,6 +288,7 @@ namespace VAICOM
                             snapshot.CurrentStateAircraft = State.currentstate.id ?? "";
                             snapshot.CurrentStatePlayerUsername = State.currentstate.playerusername ?? "";
                             snapshot.CurrentStatePlayerCallsign = State.currentstate.playercallsign ?? "";
+                            snapshot.CurrentStatePlayerModex = State.currentstate.playermodex ?? "";
                             snapshot.CurrentStatePlayerCoalition = State.currentstate.playercoalition ?? "";
                             snapshot.CurrentStateMissionTitle = State.currentstate.missiontitle ?? "";
                             snapshot.CurrentStateMissionBriefing = State.currentstate.missionbriefing ?? "";
@@ -894,6 +897,52 @@ namespace VAICOM
                     }
                     return result;
                 }
+
+                private static string GetLsoHistoryPath()
+                {
+                    string root = GetPluginRootPath();
+                    return string.IsNullOrWhiteSpace(root) ? "" : Path.Combine(root, "OKB", "lso-history.json");
+                }
+
+                private static LsoHistory.Context GetLsoContext()
+                {
+                    var data = GetRuntimeDataSnapshot();
+                    var result = new LsoHistory.Context { Connected = data != null && data.HasCurrentState && IsModuleConnectedBroad(data), DayNight = "Unknown" };
+                    if (!result.Connected) return result;
+                    result.Aircraft = data.CurrentStateAircraft;
+                    result.Modex = data.CurrentStatePlayerModex;
+                    if (!string.IsNullOrWhiteSpace(data.CurrentStateMissionTitle) && !string.IsNullOrWhiteSpace(data.CurrentStateTheatre))
+                        result.MissionIdentity = string.Join("|", data.CurrentStateTheatre, data.CurrentStateMissionTitle, data.CurrentStateMissionYear, data.CurrentStateMissionMonth, data.CurrentStateMissionDay, data.CurrentStateSortie ?? "");
+                    try
+                    {
+                        double seconds = GetMissionTimeSeconds(data);
+                        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) return result;
+                        var startDate = new DateTime(data.CurrentStateMissionYear, data.CurrentStateMissionMonth, data.CurrentStateMissionDay);
+                        var mission = startDate.AddSeconds(seconds);
+                        result.MissionDateTime = mission.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                        result.MissionDay = (mission.Date - startDate).Days + 1;
+                        var offsets = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase) { { "Caucasus", 4 }, { "PersianGulf", 4 }, { "Nevada", -8 }, { "Normandy", 0 }, { "TheChannel", 2 }, { "Syria", 3 }, { "MarianaIslands", 10 }, { "Falklands", -3 }, { "SinaiMap", 2 }, { "Kola", 3 }, { "Afghanistan", 4.5 }, { "Iraq", 3 }, { "GermanyCW", 1 } };
+                        double offset;
+                        VAICOM.Helpers.GeoCoordinate pos;
+                        if (!data.HasCurrentStateBpos || !offsets.TryGetValue(data.CurrentStateTheatre ?? "", out offset) || !VAICOM.Helpers.MapCoordinateConverter.TryConvertDcsXYToLatLon(data.CurrentStateTheatre, data.CurrentStatePosX, data.CurrentStatePosZ, out pos)) return result;
+                        if (double.IsNaN(pos.Latitude) || double.IsNaN(pos.Longitude) || Math.Abs(pos.Latitude) > 90 || Math.Abs(pos.Longitude) > 180) return result;
+                        var utc = mission.AddHours(-offset);
+                        double minutes = utc.TimeOfDay.TotalMinutes;
+                        double gamma = 2 * Math.PI / (DateTime.IsLeapYear(utc.Year) ? 366 : 365) * (utc.DayOfYear - 1 + (minutes / 60 - 12) / 24);
+                        double equation = 229.18 * (0.000075 + 0.001868 * Math.Cos(gamma) - 0.032077 * Math.Sin(gamma) - 0.014615 * Math.Cos(2 * gamma) - 0.040849 * Math.Sin(2 * gamma));
+                        double declination = 0.006918 - 0.399912 * Math.Cos(gamma) + 0.070257 * Math.Sin(gamma) - 0.006758 * Math.Cos(2 * gamma) + 0.000907 * Math.Sin(2 * gamma) - 0.002697 * Math.Cos(3 * gamma) + 0.00148 * Math.Sin(3 * gamma);
+                        double solarMinutes = ((minutes + equation + 4 * pos.Longitude) % 1440 + 1440) % 1440;
+                        double latitude = pos.Latitude * Math.PI / 180;
+                        double zenith = Math.Sin(latitude) * Math.Sin(declination) + Math.Cos(latitude) * Math.Cos(declination) * Math.Cos((solarMinutes / 4 - 180) * Math.PI / 180);
+                        result.DayNight = zenith < Math.Cos(90.833 * Math.PI / 180) ? "Night" : "Day";
+                    }
+                    catch (ArgumentOutOfRangeException) { /* Mission date or time may not yet be available. */ }
+                    catch (Exception ex) { Log.Write("LSO context calculation failed: " + ex.Message, Colors.Warning); }
+                    return result;
+                }
+
+                public static void ProcessLsoPacket(string json) { LsoHistory.Record(GetLsoHistoryPath(), json, GetLsoContext()); }
+                public static void InterruptLsoSession() { LsoHistory.Interrupt(GetLsoHistoryPath()); }
 
                 private static double GetMissionTimeSeconds(OpenKneeboardBridgeRuntimeDataSnapshot runtimeData)
                 {
@@ -3676,6 +3725,9 @@ namespace VAICOM
                             case "/okb/js/okb-05-bootstrap.js":
                                 resourceName = "OKB_Out_JS_05_Bootstrap";
                                 break;
+                            case "/okb/js/okb-lso-coaching-rules.js":
+                                resourceName = "OKB_LsoCoachingRules_JS";
+                                break;
                         }
 
                         if (!string.IsNullOrWhiteSpace(resourceName))
@@ -3720,6 +3772,21 @@ namespace VAICOM
                     if (path == "/okb/assets/okb-samthreatranges.json" || path == "/okb/okb-samthreatranges.json")
                     {
                         string json = GetOkbUiTextResource("OKB_SamThreatRanges_JSON");
+                        if (!string.IsNullOrWhiteSpace(json))
+                        {
+                            WriteText(context.Response, json, "application/json; charset=utf-8");
+                        }
+                        else
+                        {
+                            context.Response.StatusCode = 404;
+                            context.Response.Close();
+                        }
+                        return;
+                    }
+
+                    if (path == "/okb/assets/okb-lsocoachingrules.json")
+                    {
+                        string json = GetOkbUiTextResource("OKB_LsoCoachingRules_JSON");
                         if (!string.IsNullOrWhiteSpace(json))
                         {
                             WriteText(context.Response, json, "application/json; charset=utf-8");
@@ -3947,6 +4014,22 @@ namespace VAICOM
                     if (path == "/okb/efb/terrain-grid")
                     {
                         WriteJson(context.Response, BuildEfbTerrainGridJson(context.Request));
+                        return;
+                    }
+
+                    if (path == "/okb/lso/action")
+                    {
+                        if (!string.Equals(context.Request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase))
+                        {
+                            context.Response.StatusCode = 405;
+                            WriteJson(context.Response, "{\"ok\":false}");
+                            return;
+                        }
+                        string action = context.Request.QueryString["action"] ?? "";
+                        string id = context.Request.QueryString["id"];
+                        bool ok = LsoHistory.Action(GetLsoHistoryPath(), action, GetLsoContext(), id);
+                        if (!ok) context.Response.StatusCode = 400;
+                        WriteJson(context.Response, JsonConvert.SerializeObject(new { ok, history = LsoHistory.Snapshot(GetLsoHistoryPath(), State.activeconfig != null && State.activeconfig.OpenKneeboard_LsoEnabled, GetLsoContext()) }));
                         return;
                     }
 
@@ -4800,6 +4883,8 @@ namespace VAICOM
                             return "tanker";
                         case "AOCS":
                             return "aocs";
+                        case "LSO/CVN":
+                            return "lso-cvn";
                         case "FLIGHT":
                             return "flight";
                         case "AI CREW":
@@ -4944,6 +5029,7 @@ namespace VAICOM
                     {
                     }
 
+                    responseModel.Lso = LsoHistory.Snapshot(GetLsoHistoryPath(), State.activeconfig != null && State.activeconfig.OpenKneeboard_LsoEnabled, GetLsoContext());
                     try
                     {
                         return JsonConvert.SerializeObject(responseModel, Formatting.Indented);
@@ -5939,11 +6025,21 @@ namespace VAICOM
                             return;
                         }
 
+                        const string probeMarker = " | vaicom.lso.probe ";
                         string entry = DateTime.UtcNow.ToString("o") + " | " + rawMessage;
                         snapshot.RawServerMessages.Add(entry);
+                        if (rawMessage.StartsWith("vaicom.lso.probe ", StringComparison.Ordinal))
+                        {
+                            var probeEntries = snapshot.RawServerMessages.Where(item => item.Contains(probeMarker)).ToList();
+                            if (probeEntries.Count > 20)
+                            {
+                                snapshot.RawServerMessages.Remove(probeEntries[0]);
+                            }
+                        }
                         if (snapshot.RawServerMessages.Count > 200)
                         {
-                            snapshot.RawServerMessages = snapshot.RawServerMessages.Skip(snapshot.RawServerMessages.Count - 200).ToList();
+                            int oldestOrdinary = snapshot.RawServerMessages.FindIndex(item => !item.Contains(probeMarker));
+                            snapshot.RawServerMessages.RemoveAt(oldestOrdinary >= 0 ? oldestOrdinary : 0);
                         }
                         snapshot.UpdatedUtc = DateTime.UtcNow;
                     }
@@ -7660,6 +7756,7 @@ namespace VAICOM
                 public Dictionary<string, Dictionary<string, List<string>>> AliasesChunk0 { get; set; } = new Dictionary<string, Dictionary<string, List<string>>>();
                 public Dictionary<string, Dictionary<string, List<string>>> AliasesChunk1 { get; set; } = new Dictionary<string, Dictionary<string, List<string>>>();
                 public OpenKneeboardNavigraphEfbState.OpenKneeboardEfbSnapshot Efb { get; set; } = new OpenKneeboardNavigraphEfbState.OpenKneeboardEfbSnapshot();
+                public LsoHistory.LsoSnapshot Lso { get; set; } = new LsoHistory.LsoSnapshot();
                 public List<string> DtcFiles { get; set; } = new List<string>();
                 public string DtcSelectedFile { get; set; } = "";
                 public string DtcJson { get; set; } = "";

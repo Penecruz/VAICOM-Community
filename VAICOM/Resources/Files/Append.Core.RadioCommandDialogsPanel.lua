@@ -10,6 +10,76 @@ local 	JSON    	= base.require('JSON')
 local 	dcsoptions 	= base.require('optionsEditor')
 local   Gui         = base.require('dxgui')
 
+local modexReadFailed = false
+local function readPlayerModex(player)
+	if not player then return "Unknown" end
+	local ok, value = base.pcall(function()
+		if not player:hasAttribute('Air') then return "Unknown" end
+		local digits = {}
+		for i, argument in base.ipairs({442, 31, 32}) do
+			local raw = player:getDrawArgumentValue(argument)
+			if base.type(raw) ~= "number" or raw ~= raw or raw < 0 or raw > 0.9 + 0.005 then return "Unknown" end
+			local scaled = raw * 10
+			local digit = base.math.floor(scaled + 0.5)
+			if digit > 9 or base.math.abs(scaled - digit) > 0.05 then return "Unknown" end
+			digits[i] = digit
+		end
+		-- Unsupported aircraft can return zero for all three arguments.
+		if digits[1] == 0 and digits[2] == 0 and digits[3] == 0 then return "Unknown" end
+		return base.string.format("%d%d%d", digits[1], digits[2], digits[3])
+	end)
+	if not ok then
+		if not modexReadFailed then base.print("VAICOM modex read failed: " .. base.tostring(value)) end
+		modexReadFailed = true
+		return "Unknown"
+	end
+	modexReadFailed = false
+	return value
+end
+
+-- Observe events already delivered to the local radio panel; never interrupt its handler.
+local originalWorldEvent = worldEventHandler.onEvent
+worldEventHandler.onEvent = function(self, event)
+	local ok, err = base.pcall(function()
+		if base.type(event) ~= "table" or not base.world.event then return end
+		local events = base.world.event
+		local isGrade = events.S_EVENT_LANDING_QUALITY_MARK and event.id == events.S_EVENT_LANDING_QUALITY_MARK
+		local isLand = events.S_EVENT_LAND and event.id == events.S_EVENT_LAND
+		if not isGrade and not isLand then return end
+
+		local player = data.pUnit
+		local initiator = event.initiator
+		local localPlayer = initiator ~= nil and player ~= nil and initiator == player
+		if not localPlayer and initiator and player then
+			local idOk, eventId, playerId = base.pcall(function() return initiator:getID(), player:getID() end)
+			localPlayer = idOk and eventId ~= nil and playerId ~= nil and eventId == playerId
+		end
+		-- A grade without an initiator is useful as a visibility probe, but cannot be attributed.
+		if not localPlayer and not (isGrade and initiator == nil) then return end
+
+		local payload = {
+			event = isGrade and "landing_quality_mark" or "land",
+			attribution = localPlayer and "local_player" or "unknown",
+		}
+		if localPlayer then payload.modex = readPlayerModex(player) end
+		if localPlayer and isGrade and base.type(event.comment) == "string" then
+			payload.comment = event.comment
+		end
+		if localPlayer and event.place then
+			local nameOk, name = base.pcall(function() return event.place:getName() end)
+			if nameOk and base.type(name) == "string" then payload.place = base.string.sub(name, 1, 160) end
+		end
+		if not (base.vaicom and base.vaicom.sender) then
+			base.print("VAICOM LSO probe: sender unavailable")
+			return
+		end
+		local sent, sendError = base.vaicom.sender:send("vaicom.lso.probe " .. JSON:encode(payload))
+		if not sent then base.print("VAICOM LSO probe: send failed: " .. base.tostring(sendError)) end
+	end)
+	if not ok then base.print("VAICOM LSO probe failed: " .. base.tostring(err)) end
+	return originalWorldEvent(self, event)
+end
+
 local colorByRecepientState = {
 		[RecepientState.VOID] 				= utils.COLOR.LIGHT_GRAY,	 
 		[RecepientState.TUNED] 				= utils.COLOR.WHITE, 		 
@@ -6599,6 +6669,7 @@ base.vaicom.state = {
 									id					= base.vaicom.state.dcsid,
 									playerusername  	= base.Export.LoGetPilotName(),
 									playercallsign 		= data.pUnit and data.pUnit:getCallsign() or "",
+									playermodex 		= readPlayerModex(data.initialized and data.pUnit or nil),
 									playercoalition 	= base.vaicom.state.playercoalition,
 									playerunitid		= data.pUnit and data.pUnit.id_ or 0,
 									playerunitcat		= base.vaicom.state.dcsmodulecat,

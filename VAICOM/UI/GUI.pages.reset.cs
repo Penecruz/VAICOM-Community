@@ -161,8 +161,9 @@ namespace VAICOM
                                 FileHandler.Root.DeleteConfigFolder();
                                 FileHandler.Root.CheckSubFolders();
                                 State.activeconfig = Settings.Configs.Defaultconfig;
-                                // Defaultconfig is a shared instance, so it can hold a skin picked earlier in this session.
+                                // Defaultconfig is a shared instance and can have been modified in this session.
                                 State.activeconfig.UiSkin = Settings.UiSkin.F15EX;
+                                State.activeconfig.OpenKneeboard_LsoEnabled = false;
                                 Settings.ConfigFile.WriteConfigToFile(false);
                                 State.activeconfig = Settings.ConfigFile.ReadConfigFromFile();
                                 State.activeconfig.Debugmode = true;

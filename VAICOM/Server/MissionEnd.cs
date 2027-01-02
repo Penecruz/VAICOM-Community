@@ -22,6 +22,7 @@ namespace VAICOM
 
             public static void EndMission()
             {
+                OpenKneeboardBridge.InterruptLsoSession();
                 State.beaconlocked = false;
                 State.dcsrunning = false;
                 State.moduleConnected = false;
